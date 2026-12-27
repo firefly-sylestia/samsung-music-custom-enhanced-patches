@@ -1,3 +1,9 @@
+## [1.1.1-dev.1](https://github.com/happymanv-1/samsung-music-custom-patches/compare/v1.1.0...v1.1.1-dev.1) (2026-12-27)
+
+### 🐛 Bug Fixes
+
+* make widget configuration launcher-result compatible ([5d9fb98](https://github.com/happymanv-1/samsung-music-custom-patches/commit/5d9fb9828fab805df827c57fc2341ec314db8492))
+
 ## Unreleased
 
 ### Fixed
