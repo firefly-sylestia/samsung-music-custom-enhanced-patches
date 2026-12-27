@@ -1,3 +1,9 @@
+## [1.1.0-dev.2](https://github.com/happymanv-1/samsung-music-custom-patches/compare/v1.1.0-dev.1...v1.1.0-dev.2) (2026-12-27)
+
+### ✨ New Features
+
+* expose non-One UI compatibility as a selectable patch ([a231f0b](https://github.com/happymanv-1/samsung-music-custom-patches/commit/a231f0bffad05b778d33ac38bd8b75b420c7ec67))
+
 ## [1.1.0-dev.1](https://github.com/happymanv-1/samsung-music-custom-patches/compare/v1.0.0...v1.1.0-dev.1) (2026-12-27)
 
 ### ✨ New Features
