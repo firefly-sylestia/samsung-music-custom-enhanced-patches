@@ -313,7 +313,7 @@ private val mediaBrowserSystemCallerPatch = bytecodePatch(
 @Suppress("unused")
 val nonOneUiCompatibilityPatch = patch(
     name = "Non-One UI Compatibility",
-    description = "Adds Samsung framework and home-screen widget compatibility for Samsung Music 16.2.46.0 on non-One UI ROMs.",
+    description = "Adds Samsung framework fallbacks for Samsung Music 16.2.46.0 on non-One UI ROMs.",
     default = false
 ) {
     compatibleWith(SAMSUNG_MUSIC)
