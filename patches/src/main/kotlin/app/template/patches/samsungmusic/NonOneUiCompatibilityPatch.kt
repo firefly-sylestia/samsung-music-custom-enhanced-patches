@@ -78,14 +78,23 @@ private val widgetConfigurationBypassPatch = resourcePatch {
                     )
                 }
 
-                val configureActivity = root.getAttribute("configure")
+                // appwidget-provider declares this as android:configure,
+                // not an unqualified "configure" attribute.
+                val configureAttribute = when {
+                    root.hasAttribute("android:configure") -> "android:configure"
+                    root.hasAttribute("configure") -> "configure"
+                    else -> null
+                } ?: throw PatchException(
+                    "Missing android:configure in Samsung Music widget provider $path"
+                )
+                val configureActivity = root.getAttribute(configureAttribute)
                 if (configureActivity != APP_WIDGET_CONFIGURE_ACTIVITY) {
                     throw PatchException(
                         "Unexpected widget configure Activity in $path: '$configureActivity'"
                     )
                 }
 
-                root.removeAttribute("configure")
+                root.removeAttribute(configureAttribute)
                 changedProviders++
             }
         }
