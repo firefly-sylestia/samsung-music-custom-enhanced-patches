@@ -44,6 +44,90 @@ private val samsungDeviceLibraryManifestPatch = resourcePatch {
     }
 }
 
+
+private const val APP_WIDGET_CONFIGURE_ACTIVITY =
+    "com.samsung.android.app.music.ui.appwidget.AppWidgetSettingActivity"
+
+/**
+ * Android launches AppWidget configure activities for a result. Samsung Music
+ * 16.2.46.0 already returns RESULT_OK with appWidgetId from its confirmation
+ * callback, but declares that Activity as singleInstance. That launch mode
+ * separates it from the requesting launcher task, so third-party AppWidgetHost
+ * implementations can receive cancellation before the user confirms.
+ *
+ * Only the opt-in Non-One UI Compatibility patch applies this manifest change.
+ * Back/cancel paths are deliberately untouched and keep Activity's default
+ * RESULT_CANCELED behavior.
+ */
+private val widgetConfigureActivityLaunchModePatch = resourcePatch {
+    execute {
+        document("AndroidManifest.xml").use { manifest ->
+            val activities = manifest.getElementsByTagName("activity")
+            var matched = 0
+
+            for (index in 0 until activities.length) {
+                val activity = activities.item(index) as Element
+                if (activity.getAttribute("android:name") != APP_WIDGET_CONFIGURE_ACTIVITY) {
+                    continue
+                }
+
+                matched++
+                val launchMode = activity.getAttribute("android:launchMode")
+                if (launchMode !in setOf("singleInstance", "3", "0x3")) {
+                    throw PatchException(
+                        "Expected $APP_WIDGET_CONFIGURE_ACTIVITY launchMode=singleInstance in Samsung Music 16.2.46.0; found '$launchMode'"
+                    )
+                }
+                if (activity.getAttribute("android:exported") != "true") {
+                    throw PatchException(
+                        "$APP_WIDGET_CONFIGURE_ACTIVITY must remain exported for external widget hosts"
+                    )
+                }
+                if (activity.getAttribute("android:permission").isNotEmpty()) {
+                    throw PatchException(
+                        "$APP_WIDGET_CONFIGURE_ACTIVITY unexpectedly requires a permission"
+                    )
+                }
+
+                // standard keeps the configure Activity in the requesting launcher task,
+                // allowing the launcher to receive its existing RESULT_OK/appWidgetId.
+                activity.setAttribute("android:launchMode", "standard")
+            }
+
+            if (matched != 1) {
+                throw PatchException(
+                    "Expected exactly one $APP_WIDGET_CONFIGURE_ACTIVITY in Samsung Music 16.2.46.0; found $matched"
+                )
+            }
+
+            val widgetReceivers = setOf(
+                "com.samsung.android.app.music.appwidget.MusicAppWidgetProvider",
+                "com.samsung.android.app.music.appwidget.ExtendableAppWidgetProvider"
+            )
+            val foundReceivers = mutableSetOf<String>()
+            val receivers = manifest.getElementsByTagName("receiver")
+            for (index in 0 until receivers.length) {
+                val receiver = receivers.item(index) as Element
+                val name = receiver.getAttribute("android:name")
+                if (name !in widgetReceivers) continue
+                foundReceivers += name
+                if (receiver.getAttribute("android:exported") != "true" ||
+                    receiver.getAttribute("android:permission").isNotEmpty()
+                ) {
+                    throw PatchException(
+                        "Unexpected export/permission guard on Samsung Music widget receiver $name"
+                    )
+                }
+            }
+            if (foundReceivers != widgetReceivers) {
+                throw PatchException(
+                    "Expected both Samsung Music widget receivers in 16.2.46.0; found $foundReceivers"
+                )
+            }
+        }
+    }
+}
+
 /**
  * Redirects the exact One UI additions found in Android framework references
  * in Samsung Music 16.2.46.0 through a cached reflection bridge.
@@ -229,12 +313,13 @@ private val mediaBrowserSystemCallerPatch = bytecodePatch(
 @Suppress("unused")
 val nonOneUiCompatibilityPatch = patch(
     name = "Non-One UI Compatibility",
-    description = "Adds Samsung framework fallbacks for Samsung Music 16.2.46.0 on non-One UI ROMs.",
+    description = "Adds Samsung framework and home-screen widget compatibility for Samsung Music 16.2.46.0 on non-One UI ROMs.",
     default = false
 ) {
     compatibleWith(SAMSUNG_MUSIC)
     dependsOn(
         samsungDeviceLibraryManifestPatch,
+        widgetConfigureActivityLaunchModePatch,
         oneUiMemberBridgePatch,
         localizedNaturalCollationPatch,
         soundEffectsFallbackPatch,
