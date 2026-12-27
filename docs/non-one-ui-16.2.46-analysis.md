@@ -69,6 +69,10 @@ Matched by:
 
 The method has 12 registers and 2 incoming parameter registers, leaving local register `v0` for the injected platform-signature check. A platform-signed ROM caller is accepted; other callers continue through Samsung's original validation.
 
+## Morphe Manager selection
+
+`Non-One UI Compatibility` is published as a separate, visible patch. It is disabled by default and must be enabled manually alongside the user's chosen visual patches on non-One UI ROMs. It is no longer an implicit dependency of the Full Player, Library Theme, or Mini Player patches.
+
 ## Device validation status
 
 This is static APK/DEX/manifest analysis and a compile-time patch preparation report. It does not claim that every non-One UI ROM has been device-tested. Runtime validation is still required on Samsung One UI and on non-Samsung Android devices, including a ROM with platform-signed SystemUI/Bluetooth.

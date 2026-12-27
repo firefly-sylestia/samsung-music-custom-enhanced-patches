@@ -22,7 +22,6 @@ val fullPlayerReplacementPatch = patch(
     default = true
 ) {
     compatibleWith(SAMSUNG_MUSIC)
-    dependsOn(nonOneUiCompatibilityDependency())
     dependsOn(inlineSyncedLyricsDependency())
     dependsOn(fullPlayerLayoutDependency())
     dependsOn(nowPlayingRefinementDependency())

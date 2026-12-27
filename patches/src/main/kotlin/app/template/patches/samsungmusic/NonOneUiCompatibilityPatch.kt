@@ -220,7 +220,18 @@ private val mediaBrowserSystemCallerPatch = bytecodePatch(
  * patches. It deliberately has no public name, so Morphe Manager continues to
  * show only the existing three user-facing patches.
  */
-private val nonOneUiCompatibilityPatch = patch(default = false) {
+/**
+ * Optional, user-selectable compatibility support for Samsung Music on non-One UI ROMs.
+ *
+ * Keep this independent from the visual patches: users can enable it only when their
+ * device needs the Samsung framework fallbacks, and can disable it from Morphe Manager.
+ */
+@Suppress("unused")
+val nonOneUiCompatibilityPatch = patch(
+    name = "Non-One UI Compatibility",
+    description = "Adds Samsung framework fallbacks for Samsung Music 16.2.46.0 on non-One UI ROMs.",
+    default = false
+) {
     compatibleWith(SAMSUNG_MUSIC)
     dependsOn(
         samsungDeviceLibraryManifestPatch,
@@ -231,5 +242,3 @@ private val nonOneUiCompatibilityPatch = patch(default = false) {
     )
     extendWith(SAMSUNG_MUSIC_COMPATIBILITY_EXTENSION)
 }
-
-internal fun nonOneUiCompatibilityDependency() = nonOneUiCompatibilityPatch
