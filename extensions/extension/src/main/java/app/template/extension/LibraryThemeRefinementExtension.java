@@ -1,7 +1,14 @@
 package app.template.extension;
 
 import android.animation.ValueAnimator;
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.Context;
+import android.content.ContextWrapper;
+import android.content.Intent;
 import android.content.res.ColorStateList;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Outline;
 import android.graphics.Rect;
@@ -11,6 +18,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.InsetDrawable;
 import android.graphics.drawable.LayerDrawable;
 import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.os.Handler;
 import android.os.Looper;
@@ -22,9 +30,15 @@ import android.view.ViewOutlineProvider;
 import android.view.ViewTreeObserver;
 import android.view.animation.DecelerateInterpolator;
 import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.RadioButton;
+import android.widget.RadioGroup;
+import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import java.lang.ref.WeakReference;
+import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
@@ -48,6 +62,9 @@ public final class LibraryThemeRefinementExtension {
     private static final String TAG = "LibraryTheme";
 
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
+    private static WeakReference<Object> activeMiniPlayerAlbumController =
+        new WeakReference<>(null);
+    private static long miniPlayerArtworkGeneration;
 
     private static final int TOOLBAR_ID = 0x7f0b0648;
     // Exact IDs resolved from resources.arsc for Samsung Music 16.2.46.0.
@@ -61,6 +78,31 @@ public final class LibraryThemeRefinementExtension {
 
     private static final int LIST_ARTWORK_RADIUS_DP = 8;
     private static final int GRID_ARTWORK_RADIUS_DP = 12;
+
+    private static final String SETTINGS_CATEGORY_KEY = "happy_man_category";
+    private static final String THEME_SETTINGS_ENTRY_KEY = "happy_man_library_theme";
+    private static final String SETTINGS_PREFS = "happyman_patches";
+    private static final String PREF_LIBRARY_THEME = "library_theme_preset";
+
+    private static final String THEME_DYNAMIC_MATTE = "dynamic_matte";
+    private static final String THEME_CHARCOAL = "charcoal_matte";
+    private static final String THEME_MIDNIGHT = "midnight";
+    private static final String THEME_WARM_DARK = "warm_dark";
+    private static final String THEME_DEEP_FOREST = "deep_forest";
+    private static final String THEME_AMOLED = "amoled_black";
+
+    private static final String[] THEME_KEYS = {
+        THEME_DYNAMIC_MATTE, THEME_CHARCOAL, THEME_MIDNIGHT,
+        THEME_WARM_DARK, THEME_DEEP_FOREST, THEME_AMOLED
+    };
+    private static final String[] THEME_LABELS = {
+        "Dynamic Matte", "Charcoal Matte", "Midnight",
+        "Warm Dark", "Deep Forest", "AMOLED Black"
+    };
+
+    private static final int DEFAULT_ARTWORK_ACCENT = Color.rgb(111, 128, 151);
+    private static final int MATTE_THUMBNAIL_COLOR = Color.rgb(31, 39, 51);
+    private static final int MATTE_DIVIDER_COLOR = Color.rgb(34, 42, 53);
 
     private static final WeakHashMap<ViewGroup, LibraryState> STATES = new WeakHashMap<>();
     private static final WeakHashMap<ViewGroup, RootAttachListener> ROOT_LISTENERS =
@@ -95,6 +137,10 @@ public final class LibraryThemeRefinementExtension {
         final WeakHashMap<TextView, Float> originalTabTextSizes = new WeakHashMap<>();
         final WeakHashMap<TextView, Boolean> lastTabSelectedStates = new WeakHashMap<>();
         final WeakHashMap<View, Drawable> originalPageBackgrounds = new WeakHashMap<>();
+        final WeakHashMap<View, Drawable> originalActionButtonBackgrounds = new WeakHashMap<>();
+        final WeakHashMap<View, Drawable> appliedActionButtonBackgrounds = new WeakHashMap<>();
+        String selectedLibraryTheme = THEME_DYNAMIC_MATTE;
+        int activeArtworkAccentColor = DEFAULT_ARTWORK_ACCENT;
 
         ViewGroup toolbarSurfaceParent;
         Drawable originalToolbarSurfaceBackground;
@@ -154,6 +200,7 @@ public final class LibraryThemeRefinementExtension {
 
         LibraryState(ViewGroup root) {
             this.root = new WeakReference<>(root);
+            this.selectedLibraryTheme = readSelectedTheme(root.getContext());
         }
     }
 
@@ -181,11 +228,14 @@ public final class LibraryThemeRefinementExtension {
         final WeakReference<ImageView> image;
         final ViewOutlineProvider originalOutlineProvider;
         final boolean originalClipToOutline;
+        final Drawable originalBackground;
+        Drawable appliedBackground;
 
         ArtworkState(ImageView image) {
             this.image = new WeakReference<>(image);
             originalOutlineProvider = image.getOutlineProvider();
             originalClipToOutline = image.getClipToOutline();
+            originalBackground = image.getBackground();
         }
     }
 
@@ -216,22 +266,33 @@ public final class LibraryThemeRefinementExtension {
     }
 
     private static final class RecyclerState {
+        final LibraryState owner;
         final WeakReference<ViewGroup> list;
         final WeakHashMap<View, ItemState> items = new WeakHashMap<>();
+        final WeakHashMap<View, Drawable> originalDividerBackgrounds = new WeakHashMap<>();
+        final WeakHashMap<View, Drawable> appliedDividerBackgrounds = new WeakHashMap<>();
         final ViewTreeObserver observer;
         final ViewTreeObserver.OnGlobalLayoutListener layoutListener;
         final Drawable originalBackground;
         final boolean backgroundCaptured;
+        Drawable appliedBackground;
 
-        RecyclerState(ViewGroup list) {
+        RecyclerState(LibraryState owner, ViewGroup list) {
+            this.owner = owner;
             this.list = new WeakReference<>(list);
             originalBackground = list.getBackground();
             backgroundCaptured = true;
             observer = list.getViewTreeObserver();
             layoutListener = () -> scanListChildren(this);
-            list.setBackground(createTranslucentSurface(
-                list, originalBackground, Color.rgb(8, 11, 18), 82
-            ));
+            appliedBackground = createOpaqueMatteSurface(
+                list, originalBackground, resolveListSurfaceColor(owner)
+            );
+            list.setBackground(appliedBackground);
+            Log.i(TAG, "Opaque matte Library card attached theme="
+                + owner.selectedLibraryTheme
+                + " color=#" + Integer.toHexString(resolveListSurfaceColor(owner))
+                + " originalBackground="
+                + (originalBackground == null ? "null" : originalBackground.getClass().getName()));
             if (observer.isAlive()) observer.addOnGlobalLayoutListener(layoutListener);
         }
     }
@@ -314,6 +375,7 @@ public final class LibraryThemeRefinementExtension {
             : root;
         HashSet<ViewGroup> foundLists = new HashSet<>();
         findLibraryLists(searchRoot, state, foundLists);
+        styleLibraryActionButtons(state, searchRoot);
 
         ArrayList<ViewGroup> stale = new ArrayList<>();
         for (ViewGroup list : state.lists.keySet()) {
@@ -343,6 +405,49 @@ public final class LibraryThemeRefinementExtension {
     }
 
     /**
+     * Track the Mini Player's album switcher as an artwork source even when the
+     * optional Mini Player glass appearance is disabled. This keeps Dynamic
+     * Library Theme self-contained and does not alter the Mini Player views.
+     */
+    public static void onMiniPlayerCreated(Object controller) {
+        if (controller == null) return;
+        MAIN.postDelayed(() -> {
+            try {
+                Object albumController = readObfuscatedField(controller, "m");
+                if (albumController != null) onMiniPlayerAlbumUpdated(albumController);
+            } catch (Throwable error) {
+                Log.w(TAG, "Could not resolve current Mini Player album source", error);
+            }
+        }, 180L);
+    }
+
+    /** Called after Samsung starts loading a different Mini Player album. */
+    public static void onMiniPlayerAlbumUpdated(Object albumController) {
+        if (albumController == null) return;
+        activeMiniPlayerAlbumController = new WeakReference<>(albumController);
+        long generation = ++miniPlayerArtworkGeneration;
+        MAIN.postDelayed(() -> sampleMiniPlayerArtwork(albumController, generation), 420L);
+        MAIN.postDelayed(() -> sampleMiniPlayerArtwork(albumController, generation), 860L);
+    }
+
+    private static void sampleMiniPlayerArtwork(Object albumController, long generation) {
+        if (generation != miniPlayerArtworkGeneration
+            || activeMiniPlayerAlbumController.get() != albumController) return;
+        try {
+            Object albumSwitcher = readObfuscatedField(albumController, "a");
+            Object currentView = invokePreferenceMethod(
+                albumSwitcher, "getCurrentView", new Class<?>[0]
+            );
+            if (currentView instanceof ImageView) {
+                Drawable artwork = ((ImageView) currentView).getDrawable();
+                if (artwork != null) updateActiveArtwork(artwork);
+            }
+        } catch (Throwable error) {
+            Log.w(TAG, "Could not sample Mini Player artwork for Dynamic Library Theme", error);
+        }
+    }
+
+    /**
      * Called when the Full Player / Mini Player confirms a new active artwork.
      * Only attached Library Aurora instances are updated; unrelated player
      * surfaces keep their own per-scene artwork source.
@@ -356,7 +461,9 @@ public final class LibraryThemeRefinementExtension {
                 if (root == null || !root.isAttachedToWindow()
                     || state.lastAuroraArtwork == artwork) continue;
                 state.lastAuroraArtwork = artwork;
+                state.activeArtworkAccentColor = extractDominantArtworkColor(root, artwork);
                 state.auroraBackground.setArtwork(artwork);
+                applyLibraryTheme(state);
             }
         };
         if (Looper.myLooper() == Looper.getMainLooper()) {
@@ -376,7 +483,9 @@ public final class LibraryThemeRefinementExtension {
         if (artwork == null || artwork == state.lastAuroraArtwork) return;
 
         state.lastAuroraArtwork = artwork;
+        state.activeArtworkAccentColor = extractDominantArtworkColor(root, artwork);
         state.auroraBackground.setArtwork(artwork);
+        applyLibraryTheme(state);
     }
 
     private static ImageView findLargestArtwork(View view, long[] largestArea) {
@@ -1371,7 +1480,7 @@ public final class LibraryThemeRefinementExtension {
             return;
         }
 
-        RecyclerState listState = new RecyclerState(list);
+        RecyclerState listState = new RecyclerState(state, list);
         state.lists.put(list, listState);
         scanListChildren(listState);
         Log.i(TAG, "Observed native My Music list through ViewGroup: "
@@ -1387,6 +1496,7 @@ public final class LibraryThemeRefinementExtension {
             View child = list.getChildAt(i);
             if (child != null && child.getId() == ITEM_VIEW_ID) {
                 styleItem(state, list, child);
+                styleRowDividers(state, list, child);
             }
         }
 
@@ -1433,6 +1543,12 @@ public final class LibraryThemeRefinementExtension {
             : LIST_ARTWORK_RADIUS_DP);
         image.setOutlineProvider(new RoundedArtworkOutline(radius));
         image.setClipToOutline(true);
+        if (saved.appliedBackground == null) {
+            saved.appliedBackground = createThumbnailMatteBackground(image, radius);
+        }
+        if (image.getBackground() != saved.appliedBackground) {
+            image.setBackground(saved.appliedBackground);
+        }
         image.invalidateOutline();
     }
 
@@ -1489,6 +1605,10 @@ public final class LibraryThemeRefinementExtension {
         if (image == null) return;
         image.setOutlineProvider(saved.originalOutlineProvider);
         image.setClipToOutline(saved.originalClipToOutline);
+        if (saved.appliedBackground != null
+            && image.getBackground() == saved.appliedBackground) {
+            image.setBackground(saved.originalBackground);
+        }
         image.invalidateOutline();
     }
 
@@ -1503,8 +1623,20 @@ public final class LibraryThemeRefinementExtension {
         }
         state.items.clear();
 
+        for (Map.Entry<View, Drawable> entry
+            : new ArrayList<>(state.originalDividerBackgrounds.entrySet())) {
+            View divider = entry.getKey();
+            if (divider != null
+                && divider.getBackground() == state.appliedDividerBackgrounds.get(divider)) {
+                divider.setBackground(entry.getValue());
+            }
+        }
+        state.originalDividerBackgrounds.clear();
+        state.appliedDividerBackgrounds.clear();
+
         ViewGroup list = state.list.get();
-        if (list != null && state.backgroundCaptured) {
+        if (list != null && state.backgroundCaptured
+            && list.getBackground() == state.appliedBackground) {
             list.setBackground(state.originalBackground);
         }
     }
@@ -1540,6 +1672,7 @@ public final class LibraryThemeRefinementExtension {
         }
         restorePlaylistAction(state);
         restoreToolbarSurface(state);
+        restoreActionButtonBackgrounds(state);
 
         for (Map.Entry<View, Drawable> entry
             : new ArrayList<>(state.originalPageBackgrounds.entrySet())) {
@@ -1580,6 +1713,616 @@ public final class LibraryThemeRefinementExtension {
         }
         state.lists.clear();
         Log.i(TAG, "My Music library styling restored");
+    }
+
+
+    // -------------------------------------------------------------------------
+    // Matte Library themes
+    // -------------------------------------------------------------------------
+
+    private static String readSelectedTheme(Context context) {
+        if (context == null) return THEME_DYNAMIC_MATTE;
+        String theme = context.getSharedPreferences(SETTINGS_PREFS, Context.MODE_PRIVATE)
+            .getString(PREF_LIBRARY_THEME, THEME_DYNAMIC_MATTE);
+        for (String key : THEME_KEYS) if (key.equals(theme)) return theme;
+        return THEME_DYNAMIC_MATTE;
+    }
+
+    private static int resolveListSurfaceColor(LibraryState state) {
+        if (state == null) return Color.rgb(17, 22, 30);
+        String theme = state.selectedLibraryTheme;
+        if (THEME_CHARCOAL.equals(theme)) return Color.rgb(20, 26, 34);
+        if (THEME_MIDNIGHT.equals(theme)) return Color.rgb(16, 22, 34);
+        if (THEME_WARM_DARK.equals(theme)) return Color.rgb(26, 22, 20);
+        if (THEME_DEEP_FOREST.equals(theme)) return Color.rgb(17, 27, 22);
+        if (THEME_AMOLED.equals(theme)) return Color.BLACK;
+        return mixColor(Color.rgb(17, 22, 30),
+            state.activeArtworkAccentColor, 0.10f);
+    }
+
+    private static int mixColor(int base, int accent, float accentAmount) {
+        float amount = Math.max(0.0f, Math.min(1.0f, accentAmount));
+        float inverse = 1.0f - amount;
+        return Color.rgb(
+            Math.round(Color.red(base) * inverse + Color.red(accent) * amount),
+            Math.round(Color.green(base) * inverse + Color.green(accent) * amount),
+            Math.round(Color.blue(base) * inverse + Color.blue(accent) * amount)
+        );
+    }
+
+    /**
+     * Recolors a clone of Samsung's existing card background. GradientDrawable
+     * corner radii, insets, clipping and the list's own outline provider are kept;
+     * only the fill becomes fully opaque matte. The native Drawable is never mutated.
+     */
+    private static Drawable createOpaqueMatteSurface(
+        View view, Drawable original, int color
+    ) {
+        Drawable copy = null;
+        if (original != null && original.getConstantState() != null) {
+            try {
+                copy = original.getConstantState().newDrawable(
+                    view.getResources()
+                ).mutate();
+            } catch (RuntimeException error) {
+                Log.w(TAG, "Could not clone native Library card background", error);
+            }
+        }
+
+        if (copy == null) {
+            GradientDrawable fallback = new GradientDrawable();
+            fallback.setShape(GradientDrawable.RECTANGLE);
+            fallback.setColor(color);
+            fallback.setCornerRadius(dp(view, 28));
+            return fallback;
+        }
+
+        applyOpaqueMatteColor(copy, color);
+        copy.setAlpha(255);
+        return copy;
+    }
+
+    private static void applyOpaqueMatteColor(Drawable drawable, int color) {
+        if (drawable == null) return;
+        if (drawable instanceof GradientDrawable) {
+            GradientDrawable shape = (GradientDrawable) drawable;
+            shape.setColor(color);
+            shape.setStroke(0, color);
+            shape.setAlpha(255);
+            return;
+        }
+        if (drawable instanceof ColorDrawable) {
+            ((ColorDrawable) drawable).setColor(color);
+            drawable.setAlpha(255);
+            return;
+        }
+        if (drawable instanceof RippleDrawable) {
+            RippleDrawable ripple = (RippleDrawable) drawable;
+            for (int i = 0; i < ripple.getNumberOfLayers(); i++) {
+                applyOpaqueMatteColor(ripple.getDrawable(i), color);
+            }
+            ripple.setColor(ColorStateList.valueOf(Color.argb(26, 255, 255, 255)));
+            ripple.setAlpha(255);
+            return;
+        }
+        if (drawable instanceof InsetDrawable) {
+            applyOpaqueMatteColor(((InsetDrawable) drawable).getDrawable(), color);
+            drawable.setAlpha(255);
+            return;
+        }
+        if (drawable instanceof LayerDrawable) {
+            LayerDrawable layers = (LayerDrawable) drawable;
+            for (int i = 0; i < layers.getNumberOfLayers(); i++) {
+                applyOpaqueMatteColor(layers.getDrawable(i), color);
+            }
+            drawable.setAlpha(255);
+            return;
+        }
+        try {
+            drawable.setTint(color);
+        } catch (RuntimeException error) {
+            Log.w(TAG, "Native Library background could not be tinted; preserving shape", error);
+        }
+        drawable.setAlpha(255);
+    }
+
+    private static Drawable createThumbnailMatteBackground(View view, float radius) {
+        GradientDrawable background = new GradientDrawable();
+        background.setShape(GradientDrawable.RECTANGLE);
+        background.setColor(MATTE_THUMBNAIL_COLOR);
+        background.setCornerRadius(radius);
+        return background;
+    }
+
+    private static void applyLibraryTheme(LibraryState state) {
+        if (state == null || !state.active) return;
+        int cardColor = resolveListSurfaceColor(state);
+        for (RecyclerState recycler : new ArrayList<>(state.lists.values())) {
+            if (recycler == null) continue;
+            ViewGroup list = recycler.list.get();
+            if (list == null) continue;
+            Drawable next = createOpaqueMatteSurface(
+                list, recycler.originalBackground, cardColor
+            );
+            recycler.appliedBackground = next;
+            list.setBackground(next);
+        }
+        for (View button : new ArrayList<>(state.originalActionButtonBackgrounds.keySet())) {
+            if (button == null) continue;
+            Drawable next = createMatteActionBackground(button);
+            state.appliedActionButtonBackgrounds.put(button, next);
+            button.setBackground(next);
+        }
+        Log.i(TAG, "Library matte theme refreshed preset=" + state.selectedLibraryTheme
+            + " surface=#" + Integer.toHexString(cardColor));
+    }
+
+    private static void styleRowDividers(RecyclerState state, ViewGroup list, View row) {
+        if (state == null || list == null || row == null) return;
+        collectRowDividers(state, list, row, row, 0);
+    }
+
+    private static void collectRowDividers(
+        RecyclerState state, ViewGroup list, View row, View view, int depth
+    ) {
+        if (view == null || depth > 7 || view.getVisibility() == View.GONE) return;
+        String name = resourceName(view).toLowerCase(java.util.Locale.ROOT);
+        boolean namedDivider = name.contains("divider") || name.contains("separator");
+        boolean hairline = false;
+        if (!(view instanceof ViewGroup) && view != row
+            && view.getWidth() >= list.getWidth() * 0.55f
+            && view.getHeight() > 0 && view.getHeight() <= dp(list, 2)
+            && view.getBackground() != null) {
+            int[] rowLocation = new int[2];
+            int[] viewLocation = new int[2];
+            row.getLocationInWindow(rowLocation);
+            view.getLocationInWindow(viewLocation);
+            int bottomGap = row.getHeight()
+                - (viewLocation[1] - rowLocation[1] + view.getHeight());
+            hairline = bottomGap >= -dp(list, 1) && bottomGap <= dp(list, 6);
+        }
+        if (!(view instanceof ViewGroup) && (namedDivider || hairline)) {
+            Drawable existingApplied = state.appliedDividerBackgrounds.get(view);
+            if (existingApplied != null) {
+                if (view.getBackground() != existingApplied) view.setBackground(existingApplied);
+                return;
+            }
+            state.originalDividerBackgrounds.put(view, view.getBackground());
+            Drawable applied = new ColorDrawable(MATTE_DIVIDER_COLOR);
+            state.appliedDividerBackgrounds.put(view, applied);
+            view.setBackground(applied);
+            return;
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                collectRowDividers(state, list, row, group.getChildAt(i), depth + 1);
+            }
+        }
+    }
+
+    private static String resourceName(View view) {
+        if (view == null || view.getId() == View.NO_ID) return "";
+        try {
+            return view.getResources().getResourceEntryName(view.getId());
+        } catch (Throwable ignored) {
+            return "";
+        }
+    }
+
+    private static void styleLibraryActionButtons(LibraryState state, View root) {
+        if (state == null || root == null) return;
+        styleLibraryActionButtonsRecursive(state, root, 0);
+    }
+
+    private static void styleLibraryActionButtonsRecursive(
+        LibraryState state, View view, int depth
+    ) {
+        if (view == null || depth > 12 || view.getVisibility() != View.VISIBLE
+            || view.getId() == ITEM_VIEW_ID) return;
+
+        View button = findLibraryActionButtonTarget(view);
+        if (button != null) {
+            Drawable currentApplied = state.appliedActionButtonBackgrounds.get(button);
+            if (currentApplied == null || button.getBackground() != currentApplied) {
+                if (!state.originalActionButtonBackgrounds.containsKey(button)) {
+                    state.originalActionButtonBackgrounds.put(button, button.getBackground());
+                }
+                Drawable applied = createMatteActionBackground(button);
+                state.appliedActionButtonBackgrounds.put(button, applied);
+                button.setBackground(applied);
+            }
+            if (button == view) return;
+        }
+
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                styleLibraryActionButtonsRecursive(state, group.getChildAt(i), depth + 1);
+            }
+        }
+    }
+
+    private static View findLibraryActionButtonTarget(View view) {
+        if (view == null || view.getWidth() <= 0 || view.getHeight() <= 0) return null;
+        String identity = (resourceName(view) + " "
+            + String.valueOf(view.getContentDescription()) + " "
+            + view.getClass().getSimpleName()).toLowerCase(java.util.Locale.ROOT);
+        if (identity.contains("toolbar") || identity.contains("mini")
+            || identity.contains("previous") || identity.contains("next")
+            || identity.contains("queue") || identity.contains("play_pause")) return null;
+        boolean actionIdentity = identity.contains("shuffle")
+            || identity.contains("random")
+            || identity.contains("play");
+        if (!actionIdentity) return null;
+
+        View target = view;
+        if (!hasCircularActionBounds(target) && view.getParent() instanceof ViewGroup) {
+            ViewGroup parent = (ViewGroup) view.getParent();
+            if (parent.isClickable() && hasCircularActionBounds(parent)) target = parent;
+        }
+        return target.isClickable() && hasCircularActionBounds(target) ? target : null;
+    }
+
+    private static boolean hasCircularActionBounds(View view) {
+        if (view == null || view.getWidth() <= 0 || view.getHeight() <= 0) return false;
+        float density = view.getResources().getDisplayMetrics().density;
+        float widthDp = view.getWidth() / density;
+        float heightDp = view.getHeight() / density;
+        return widthDp >= 30.0f && widthDp <= 68.0f
+            && heightDp >= 30.0f && heightDp <= 68.0f
+            && Math.abs(widthDp - heightDp) <= 10.0f;
+    }
+
+    private static Drawable createMatteActionBackground(View view) {
+        GradientDrawable fill = new GradientDrawable();
+        fill.setShape(GradientDrawable.OVAL);
+        fill.setColor(MATTE_THUMBNAIL_COLOR);
+        GradientDrawable mask = new GradientDrawable();
+        mask.setShape(GradientDrawable.OVAL);
+        mask.setColor(Color.WHITE);
+        return new RippleDrawable(
+            ColorStateList.valueOf(Color.argb(30, 255, 255, 255)),
+            fill,
+            mask
+        );
+    }
+
+    private static void restoreActionButtonBackgrounds(LibraryState state) {
+        for (View button : new ArrayList<>(state.originalActionButtonBackgrounds.keySet())) {
+            if (button != null
+                && button.getBackground() == state.appliedActionButtonBackgrounds.get(button)) {
+                button.setBackground(state.originalActionButtonBackgrounds.get(button));
+            }
+        }
+        state.originalActionButtonBackgrounds.clear();
+        state.appliedActionButtonBackgrounds.clear();
+    }
+
+    private static int extractDominantArtworkColor(View reference, Drawable artwork) {
+        if (artwork == null || reference == null) return DEFAULT_ARTWORK_ACCENT;
+        Bitmap bitmap = null;
+        try {
+            // Always sample a small software bitmap. Samsung may supply a hardware
+            // BitmapDrawable that cannot be read with getPixel() directly.
+            bitmap = Bitmap.createBitmap(48, 48, Bitmap.Config.ARGB_8888);
+            Canvas canvas = new Canvas(bitmap);
+            Drawable source = artwork;
+            Drawable.ConstantState constantState = artwork.getConstantState();
+            if (constantState != null) {
+                source = constantState.newDrawable(reference.getResources()).mutate();
+            }
+            Rect oldBounds = new Rect(source.getBounds());
+            try {
+                source.setBounds(0, 0, 48, 48);
+                source.draw(canvas);
+            } finally {
+                source.setBounds(oldBounds);
+            }
+
+            float bestScore = -1.0f;
+            int bestColor = DEFAULT_ARTWORK_ACCENT;
+            float[] hsv = new float[3];
+            for (int y = 0; y < 48; y += 1) {
+                for (int x = 0; x < 48; x += 1) {
+                    int color = bitmap.getPixel(x, y);
+                    if (Color.alpha(color) < 80) continue;
+                    Color.colorToHSV(color, hsv);
+                    if (hsv[1] < 0.20f || hsv[2] < 0.15f || hsv[2] > 0.94f) continue;
+                    float score = hsv[1] * (1.0f - Math.abs(hsv[2] - 0.56f));
+                    if (score > bestScore) {
+                        bestScore = score;
+                        bestColor = color;
+                    }
+                }
+            }
+            return Color.rgb(Color.red(bestColor), Color.green(bestColor), Color.blue(bestColor));
+        } catch (RuntimeException error) {
+            Log.w(TAG, "Could not sample current artwork for matte theme", error);
+            return DEFAULT_ARTWORK_ACCENT;
+        } finally {
+            if (bitmap != null && !bitmap.isRecycled()) bitmap.recycle();
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // Happy Man / Theme settings
+    // -------------------------------------------------------------------------
+
+    /** Installs a Theme row beside the existing Happy Man Appearance preference. */
+    public static void installThemeSettingsEntry(Object fragment, View anchor) {
+        if (fragment == null || anchor == null) return;
+        Context context = anchor.getContext();
+        MAIN.postDelayed(() -> tryInstallThemeSettingsEntry(fragment, context, 0), 520L);
+    }
+
+    private static void tryInstallThemeSettingsEntry(
+        Object fragment, Context context, int attempt
+    ) {
+        try {
+            Object stateHolder = readObfuscatedField(fragment, "b");
+            Object screen = readObfuscatedField(stateHolder, "g");
+            if (screen == null) {
+                retryThemeSettingsInstall(fragment, context, attempt);
+                return;
+            }
+
+            Class<?> preferenceClass = Class.forName("androidx.preference.Preference");
+            Object category = invokePreferenceMethod(
+                screen, "H", new Class<?>[] { CharSequence.class }, SETTINGS_CATEGORY_KEY
+            );
+            if (category == null) {
+                Class<?> categoryClass = Class.forName("androidx.preference.PreferenceCategory");
+                category = categoryClass.getConstructor(Context.class).newInstance(context);
+                writeObfuscatedField(category, "l", SETTINGS_CATEGORY_KEY);
+                writeObfuscatedField(category, "h", "Happy Man");
+                writeObfuscatedField(category, "g", Integer.MAX_VALUE - 100);
+                invokePreferenceMethod(
+                    screen, "G", new Class<?>[] { preferenceClass }, category
+                );
+            }
+
+            Object entry = invokePreferenceMethod(
+                screen, "H", new Class<?>[] { CharSequence.class }, THEME_SETTINGS_ENTRY_KEY
+            );
+            if (entry == null) {
+                entry = preferenceClass.getConstructor(Context.class).newInstance(context);
+                writeObfuscatedField(entry, "l", THEME_SETTINGS_ENTRY_KEY);
+                writeObfuscatedField(entry, "h", "Theme");
+                writeObfuscatedField(entry, "i",
+                    "Choose a calm matte surface for Tracks, Playlists, Albums and Artists.");
+                writeObfuscatedField(entry, "g", Integer.MAX_VALUE - 98);
+                invokePreferenceMethod(
+                    category, "G", new Class<?>[] { preferenceClass }, entry
+                );
+            }
+            Log.i(TAG, "Happy Man Theme preference installed");
+        } catch (Throwable error) {
+            Log.e(TAG, "Could not install Happy Man Theme preference", error);
+            retryThemeSettingsInstall(fragment, context, attempt);
+        }
+    }
+
+    private static void retryThemeSettingsInstall(
+        Object fragment, Context context, int attempt
+    ) {
+        if (attempt < 10) {
+            MAIN.postDelayed(
+                () -> tryInstallThemeSettingsEntry(fragment, context, attempt + 1),
+                300L
+            );
+        } else {
+            Log.w(TAG, "Happy Man Theme preference was not installed after lifecycle retries");
+        }
+    }
+
+    /** Consumes only the Theme row; Samsung's own Settings preferences keep their handler. */
+    public static boolean onThemePreferenceClicked(Object fragment, Object preference) {
+        if (fragment == null || preference == null) return false;
+        try {
+            Object key = readObfuscatedField(preference, "l");
+            if (!THEME_SETTINGS_ENTRY_KEY.equals(key)) return false;
+            Context context = (Context) readObfuscatedField(preference, "a");
+            if (context == null) return false;
+            showLibraryThemeDialog(context);
+            return true;
+        } catch (Throwable error) {
+            Log.e(TAG, "Happy Man Theme click failed; forwarding to Samsung", error);
+            return false;
+        }
+    }
+
+    private static void showLibraryThemeDialog(Context context) {
+        android.content.SharedPreferences prefs = context.getSharedPreferences(
+            SETTINGS_PREFS, Context.MODE_PRIVATE
+        );
+        String savedTheme = readSelectedTheme(context);
+        String[] selectedTheme = new String[] { savedTheme };
+        int artworkAccent = extractDominantArtworkColor(
+            new View(context), InlineLyricsExtension.getCurrentArtworkDrawable()
+        );
+
+        ScrollView scroll = new ScrollView(context);
+        scroll.setFillViewport(false);
+        LinearLayout content = new LinearLayout(context);
+        content.setOrientation(LinearLayout.VERTICAL);
+        int side = dp(context, 22);
+        content.setPadding(side, dp(context, 12), side, dp(context, 12));
+
+        TextView heading = new TextView(context);
+        heading.setText("Library list surface");
+        heading.setTextSize(17);
+        heading.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        content.addView(heading, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ));
+
+        TextView subtitle = new TextView(context);
+        subtitle.setText("A quiet matte finish for the Tracks, Playlists, Albums and Artists card.");
+        subtitle.setTextSize(12);
+        subtitle.setAlpha(0.72f);
+        LinearLayout.LayoutParams subtitleParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        subtitleParams.topMargin = dp(context, 3);
+        content.addView(subtitle, subtitleParams);
+
+        LibraryThemePreviewView preview = new LibraryThemePreviewView(context);
+        preview.setContentDescription("Live Library and Mini Player theme preview");
+        preview.setTheme(savedTheme, artworkAccent);
+        LinearLayout.LayoutParams previewParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(context, 164)
+        );
+        previewParams.topMargin = dp(context, 14);
+        previewParams.bottomMargin = dp(context, 14);
+        content.addView(preview, previewParams);
+
+        TextView optionsLabel = new TextView(context);
+        optionsLabel.setText("Library themes");
+        optionsLabel.setTextSize(13);
+        optionsLabel.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        LinearLayout.LayoutParams optionsLabelParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        optionsLabelParams.bottomMargin = dp(context, 4);
+        content.addView(optionsLabel, optionsLabelParams);
+
+        RadioGroup choices = new RadioGroup(context);
+        choices.setOrientation(RadioGroup.VERTICAL);
+        int selectedId = View.NO_ID;
+        for (int i = 0; i < THEME_KEYS.length; i++) {
+            RadioButton choice = new RadioButton(context);
+            choice.setId(View.generateViewId());
+            choice.setTag(THEME_KEYS[i]);
+            choice.setText(THEME_LABELS[i]);
+            choice.setTextSize(13.5f);
+            choice.setMinHeight(dp(context, 42));
+            choice.setPadding(dp(context, 2), 0, 0, 0);
+            choices.addView(choice, new RadioGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ));
+            if (THEME_KEYS[i].equals(savedTheme)) selectedId = choice.getId();
+        }
+        if (selectedId != View.NO_ID) choices.check(selectedId);
+        choices.setOnCheckedChangeListener((group, checkedId) -> {
+            View checked = group.findViewById(checkedId);
+            if (!(checked instanceof RadioButton)) return;
+            Object tag = checked.getTag();
+            if (!(tag instanceof String)) return;
+            selectedTheme[0] = (String) tag;
+            preview.setTheme(selectedTheme[0], artworkAccent);
+        });
+        content.addView(choices, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ));
+
+        scroll.addView(content, new ScrollView.LayoutParams(
+            ScrollView.LayoutParams.MATCH_PARENT, ScrollView.LayoutParams.WRAP_CONTENT
+        ));
+
+        new AlertDialog.Builder(context)
+            .setTitle("Theme")
+            .setView(scroll)
+            .setNegativeButton("Cancel", (dialog, which) -> dialog.dismiss())
+            .setPositiveButton("Apply & Restart App", (dialog, which) -> {
+                prefs.edit().putString(PREF_LIBRARY_THEME, selectedTheme[0]).apply();
+                restartSamsungMusic(context);
+            })
+            .show();
+    }
+
+    private static void restartSamsungMusic(Context context) {
+        Activity activity = findActivity(context);
+        if (activity == null) {
+            Toast.makeText(context,
+                "Theme saved. Close and reopen Samsung Music to apply it.",
+                Toast.LENGTH_LONG).show();
+            return;
+        }
+        try {
+            Intent launch = activity.getPackageManager()
+                .getLaunchIntentForPackage(activity.getPackageName());
+            if (launch == null) {
+                Toast.makeText(context,
+                    "Theme saved. Restart Samsung Music to apply it.",
+                    Toast.LENGTH_LONG).show();
+                return;
+            }
+            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+            activity.startActivity(launch);
+            activity.finishAffinity();
+        } catch (RuntimeException error) {
+            Log.e(TAG, "Could not relaunch Samsung Music after Theme apply", error);
+            Toast.makeText(context,
+                "Theme saved. Restart Samsung Music to apply it.",
+                Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private static Activity findActivity(Context context) {
+        Context current = context;
+        for (int depth = 0; current != null && depth < 8; depth++) {
+            if (current instanceof Activity) return (Activity) current;
+            if (!(current instanceof ContextWrapper)) break;
+            Context next = ((ContextWrapper) current).getBaseContext();
+            if (next == current) break;
+            current = next;
+        }
+        return null;
+    }
+
+    private static Object readObfuscatedField(Object receiver, String name) throws Exception {
+        if (receiver == null) return null;
+        Class<?> type = receiver.getClass();
+        while (type != null) {
+            try {
+                Field field = type.getDeclaredField(name);
+                field.setAccessible(true);
+                return field.get(receiver);
+            } catch (NoSuchFieldException ignored) {
+                type = type.getSuperclass();
+            }
+        }
+        throw new NoSuchFieldException(name + " on " + receiver.getClass().getName());
+    }
+
+    private static void writeObfuscatedField(Object receiver, String name, Object value)
+        throws Exception {
+        if (receiver == null) throw new IllegalArgumentException("Preference receiver is null");
+        Class<?> type = receiver.getClass();
+        while (type != null) {
+            try {
+                Field field = type.getDeclaredField(name);
+                field.setAccessible(true);
+                field.set(receiver, value);
+                return;
+            } catch (NoSuchFieldException ignored) {
+                type = type.getSuperclass();
+            }
+        }
+        throw new NoSuchFieldException(name + " on " + receiver.getClass().getName());
+    }
+
+    private static Object invokePreferenceMethod(
+        Object receiver, String name, Class<?>[] parameterTypes, Object... args
+    ) throws Exception {
+        if (receiver == null) return null;
+        Class<?> type = receiver.getClass();
+        while (type != null) {
+            try {
+                Method method = type.getDeclaredMethod(name, parameterTypes);
+                method.setAccessible(true);
+                return method.invoke(receiver, args);
+            } catch (NoSuchMethodException ignored) {
+                type = type.getSuperclass();
+            }
+        }
+        Method method = receiver.getClass().getMethod(name, parameterTypes);
+        return method.invoke(receiver, args);
+    }
+
+    private static int dp(Context context, int value) {
+        return Math.round(value * context.getResources().getDisplayMetrics().density);
     }
 
     private static int dp(View view, int value) {

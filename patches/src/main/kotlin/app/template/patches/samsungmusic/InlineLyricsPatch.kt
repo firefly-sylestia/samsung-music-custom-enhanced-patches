@@ -3,7 +3,6 @@ package app.template.patches.samsungmusic
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.patch.patch
 import app.template.patches.shared.Constants.SAMSUNG_MUSIC
-import com.android.tools.smali.dexlib2.Opcode
 
 private const val EXTENSION_CLASS = "Lapp/template/extension/InlineLyricsExtension;"
 
@@ -37,12 +36,7 @@ private val happyManSettingsPatch = patch(default = false) {
     }
 }
 
-@Suppress("unused")
-val inlineSyncedLyricsPatch = patch(
-    name = "Inline synchronized lyrics",
-    description = "Displays synchronized or plain lyrics inside Now Playing and opens a separate live-synced lyrics screen when tapped.",
-    default = false
-) {
+private val inlineSyncedLyricsPatch = patch(default = false) {
     compatibleWith(SAMSUNG_MUSIC)
     dependsOn(happyManSettingsPatch)
 
@@ -57,12 +51,6 @@ val inlineSyncedLyricsPatch = patch(
         FullPlayerMetadataChangedFingerprint.method.addInstructions(
             0,
             "invoke-static { p1 }, $EXTENSION_CLASS->onMetadata(Ljava/lang/Object;)V"
-        )
-
-        // Observe native playback-state transitions for read-only album/metadata motion diagnostics.
-        FullPlayerPlaybackStateChangedFingerprint.method.addInstructions(
-            0,
-            "invoke-static { p0, p1 }, $EXTENSION_CLASS->onPlaybackStateChanged(Ljava/lang/Object;Ljava/lang/Object;)V"
         )
 
         // Capture the generic lyric model; the extension handles both timed and untimed models.
@@ -83,21 +71,7 @@ val inlineSyncedLyricsPatch = patch(
             "invoke-static { p0 }, $EXTENSION_CLASS->onFullPlayerReleased(Ljava/lang/Object;)V"
         )
 
-        // FullPlayer.k.u() creates the G9(action=21) album-art callback. Install the
-        // Samsung no-op callback at the factory's return point, after Samsung assigns G9.
-        val lyricsFactory = FullPlayerLyricsControllerFactoryFingerprint.method
-        val factoryInstructions = lyricsFactory.implementation?.instructions
-            ?: error("FullPlayer.k.u() has no implementation")
-        val returnObjectIndex = factoryInstructions.indexOfLast {
-            it.opcode == Opcode.RETURN_OBJECT
-        }
-        check(returnObjectIndex >= 0) {
-            "Could not find RETURN_OBJECT in FullPlayer.k.u()"
-        }
-        lyricsFactory.addInstructions(
-            returnObjectIndex,
-            "invoke-static { p0 }, $EXTENSION_CLASS->onAlbumViewCallbackInstalled(Ljava/lang/Object;)V"
-        )
+
 
     }
 }
@@ -108,10 +82,11 @@ val inlineSyncedLyricsPatch = patch(
 @Suppress("unused")
 val miniPlayerGlassPatch = patch(
     name = "Mini Player Liquid Glass",
-    description = "Applies a restrained artwork-tinted glass surface to the native Mini Player and restores its original appearance when the scene closes.",
-    default = false
+    description = "Adds a subtle artwork-tinted frosted glass style to the floating Mini Player.",
+    default = true
 ) {
     compatibleWith(SAMSUNG_MUSIC)
+    dependsOn(nonOneUiCompatibilityDependency())
     dependsOn(happyManSettingsPatch)
 
     execute {
@@ -133,3 +108,5 @@ val miniPlayerGlassPatch = patch(
         )
     }
 }
+
+internal fun inlineSyncedLyricsDependency() = inlineSyncedLyricsPatch

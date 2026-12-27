@@ -11,21 +11,27 @@ private const val FULL_PLAYER_REPLACEMENT_EXTENSION =
  * Replaces the native Full Player content area while preserving Samsung's real
  * action views, SeekBar, controller, playback engine, media session and lyrics.
  *
- * The native top toolbar is not replaced. The extension moves the original
- * queue/favorite/playlist/transport controls and SeekBar into the new layout,
- * so their original listeners and state remain authoritative.
+ * The native top toolbar and all original control/SeekBar parent relationships
+ * remain unchanged. Independent custom mirrors forward clicks and seeking to the
+ * OEM views so Samsung's own listeners and playback state remain authoritative.
  */
 @Suppress("unused")
 val fullPlayerReplacementPatch = patch(
-    name = "Full Player replacement",
-    description = "Replaces the Full Player content area with a clean artwork, metadata, synced-lyrics, actions, seek and transport layout. Keeps Samsung's native top toolbar, actual action Views, SeekBar listeners, playback controller, queue and lyrics lifecycle.",
-    default = false
+    name = "Redesigned Full Player",
+    description = "Modern Full Player with dynamic album-art colors, synced inline lyrics, floating hearts animation, and rounded glass controls.",
+    default = true
 ) {
     compatibleWith(SAMSUNG_MUSIC)
-    dependsOn(inlineSyncedLyricsPatch)
+    dependsOn(nonOneUiCompatibilityDependency())
+    dependsOn(inlineSyncedLyricsDependency())
+    dependsOn(fullPlayerLayoutDependency())
+    dependsOn(nowPlayingRefinementDependency())
     extendWith("extensions/extension.mpe")
 
     execute {
+        // Exact target for Samsung Music 16.2.46.0:
+        // FullPlayer.k.d(ViewGroup, SamsungAnalytics) with p0=this and p1=sceneHost.
+        // attachAfter() emits SMusicFP/HOOK_FIRED before attempting any view lookup.
         FullPlayerCreateUiFingerprint.method.addInstructions(
             0,
             "invoke-static { p0, p1 }, $FULL_PLAYER_REPLACEMENT_EXTENSION->attachAfter(Ljava/lang/Object;Landroid/view/ViewGroup;)V"
@@ -33,7 +39,10 @@ val fullPlayerReplacementPatch = patch(
 
         FullPlayerMetadataChangedFingerprint.method.addInstructions(
             0,
-            "invoke-static { p0 }, $FULL_PLAYER_REPLACEMENT_EXTENSION->onTrackChanged(Ljava/lang/Object;)V"
+            """
+                invoke-static { p0, p1 }, $FULL_PLAYER_REPLACEMENT_EXTENSION->onMetadata(Ljava/lang/Object;Ljava/lang/Object;)V
+                invoke-static { p0 }, $FULL_PLAYER_REPLACEMENT_EXTENSION->onTrackChanged(Ljava/lang/Object;)V
+            """.trimIndent()
         )
 
         FullPlayerPlaybackStateChangedFingerprint.method.addInstructions(
