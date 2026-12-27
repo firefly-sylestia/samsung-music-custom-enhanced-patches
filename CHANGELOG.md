@@ -1,3 +1,12 @@
+## [1.1.1](https://github.com/happymanv-1/samsung-music-custom-patches/compare/v1.1.0...v1.1.1) (2026-12-27)
+
+### 🐛 Bug Fixes
+
+* bypass Samsung-only widget setup on non-One UI launchers ([7f6ca65](https://github.com/happymanv-1/samsung-music-custom-patches/commit/7f6ca65c5fc48d4f0ef53d2a43fbfb5772f60c17))
+* make widget configuration launcher-result compatible ([5d9fb98](https://github.com/happymanv-1/samsung-music-custom-patches/commit/5d9fb9828fab805df827c57fc2341ec314db8492))
+* make widget metadata validation null-safe ([ce8af7c](https://github.com/happymanv-1/samsung-music-custom-patches/commit/ce8af7c21b559d29e497e9f56efa06422c6b3560))
+* read widget configure attribute from Android namespace ([7697626](https://github.com/happymanv-1/samsung-music-custom-patches/commit/7697626ed30f7640eb78dd3388dc6f9d63c5da24))
+
 ## [1.1.1-dev.3](https://github.com/happymanv-1/samsung-music-custom-patches/compare/v1.1.1-dev.2...v1.1.1-dev.3) (2026-12-27)
 
 ### 🐛 Bug Fixes

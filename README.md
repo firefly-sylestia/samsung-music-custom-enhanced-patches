@@ -67,7 +67,7 @@ When you add the GitHub repository as a remote source, Morphe Manager can retrie
 ## Patch catalogue
 
 <!-- PATCHES_START -->
-> **[v1.1.1-dev.3](https://github.com/happymanv-1/samsung-music-custom-patches/releases/tag/v1.1.1-dev.3)**&nbsp;&nbsp;&middot;&nbsp;&nbsp;`dev`&nbsp;&nbsp;&middot;&nbsp;&nbsp;**4 patches** across **1 app**&nbsp;&nbsp;&middot;&nbsp;&nbsp;[Full details](PATCHES.md)
+> **[v1.1.1](https://github.com/happymanv-1/samsung-music-custom-patches/releases/tag/v1.1.1)**&nbsp;&nbsp;&middot;&nbsp;&nbsp;`main`&nbsp;&nbsp;&middot;&nbsp;&nbsp;**4 patches** across **1 app**&nbsp;&nbsp;&middot;&nbsp;&nbsp;[Full details](PATCHES.md)
 
 | # | App | Patches | Version | Package |
 |---|---|---|---|---|
