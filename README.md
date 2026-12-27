@@ -55,6 +55,7 @@ When you add the GitHub repository as a remote source, Morphe Manager can retrie
 
 - Verified against Samsung Music **16.2.46.0** (`1624600200`).
 - Other Samsung Music versions have not been declared compatible unless a future release says so.
+- Development builds are adding an experimental compatibility layer for non-One UI ROMs. This does not yet mean every non-Samsung ROM/device is validated; reports from different Android vendors and versions are welcome.
 - Use a compatible Samsung Music APK in Morphe Manager and review the patch choices before applying them.
 
 ## Patch catalogue

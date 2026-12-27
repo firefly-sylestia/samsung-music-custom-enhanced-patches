@@ -49,6 +49,7 @@ val libraryThemeRefinementPatch = patch(
     default = true
 ) {
     compatibleWith(SAMSUNG_MUSIC)
+    dependsOn(nonOneUiCompatibilityDependency())
     dependsOn(happyManLibraryThemeSettingsPatch)
     extendWith("extensions/extension.mpe")
 

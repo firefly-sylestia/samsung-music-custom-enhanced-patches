@@ -86,6 +86,7 @@ val miniPlayerGlassPatch = patch(
     default = true
 ) {
     compatibleWith(SAMSUNG_MUSIC)
+    dependsOn(nonOneUiCompatibilityDependency())
     dependsOn(happyManSettingsPatch)
 
     execute {
