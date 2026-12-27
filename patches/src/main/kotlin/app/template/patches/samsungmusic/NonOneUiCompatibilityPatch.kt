@@ -44,6 +44,114 @@ private val samsungDeviceLibraryManifestPatch = resourcePatch {
     }
 }
 
+
+private const val APP_WIDGET_CONFIGURE_ACTIVITY =
+    "com.samsung.android.app.music.ui.appwidget.AppWidgetSettingActivity"
+
+/**
+ * Samsung Music 16.2.46.0's widget configure screen is built around Samsung's
+ * One UI widget flow. Some third-party AppWidgetHost launchers cancel placement
+ * when they invoke that Activity, even though its confirmation callback returns
+ * RESULT_OK with the appWidgetId.
+ *
+ * On opt-in non-One UI devices, bypass only that optional configuration step:
+ * the launcher binds and places the provider's default widget directly. The
+ * widget providers, update receivers, RemoteViews, and playback behavior remain
+ * untouched. The three provider XML variants and both Samsung-specific
+ * semConfigureActivity metadata entries are fingerprinted before removal.
+ */
+private val widgetConfigurationBypassPatch = resourcePatch {
+    execute {
+        val providerResources = listOf(
+            "res/Ic.xml",
+            "res/Wq.xml",
+            "res/pF.xml"
+        )
+        var changedProviders = 0
+
+        for (path in providerResources) {
+            document(path).use { provider ->
+                val root = provider.documentElement
+                if (root.tagName != "appwidget-provider") {
+                    throw PatchException(
+                        "Expected an appwidget-provider root in $path; found '${root.tagName}'"
+                    )
+                }
+
+                // appwidget-provider declares this as android:configure,
+                // not an unqualified "configure" attribute.
+                val configureAttribute = when {
+                    root.hasAttribute("android:configure") -> "android:configure"
+                    root.hasAttribute("configure") -> "configure"
+                    else -> null
+                } ?: throw PatchException(
+                    "Missing android:configure in Samsung Music widget provider $path"
+                )
+                val configureActivity = root.getAttribute(configureAttribute)
+                if (configureActivity != APP_WIDGET_CONFIGURE_ACTIVITY) {
+                    throw PatchException(
+                        "Unexpected widget configure Activity in $path: '$configureActivity'"
+                    )
+                }
+
+                root.removeAttribute(configureAttribute)
+                changedProviders++
+            }
+        }
+
+        if (changedProviders != providerResources.size) {
+            throw PatchException(
+                "Expected to bypass configuration in all ${providerResources.size} widget provider XML variants; changed $changedProviders"
+            )
+        }
+
+        document("AndroidManifest.xml").use { manifest ->
+            val widgetReceivers = setOf(
+                "com.samsung.android.app.music.appwidget.MusicAppWidgetProvider",
+                "com.samsung.android.app.music.appwidget.ExtendableAppWidgetProvider"
+            )
+            val metadata = manifest.getElementsByTagName("meta-data")
+            val removals = mutableListOf<Element>()
+
+            for (index in 0 until metadata.length) {
+                val item = metadata.item(index) as Element
+                if (item.getAttribute("android:name") !=
+                    "android.appwidget.provider.semConfigureActivity"
+                ) {
+                    continue
+                }
+
+                val value = item.getAttribute("android:value")
+                if (value != APP_WIDGET_CONFIGURE_ACTIVITY) {
+                    throw PatchException(
+                        "Unexpected Samsung widget semConfigureActivity value: '$value'"
+                    )
+                }
+
+                val receiver = item.parentNode as? Element
+                if (receiver == null ||
+                    receiver.tagName != "receiver" ||
+                    receiver.getAttribute("android:name") !in widgetReceivers
+                ) {
+                    throw PatchException(
+                        "Found semConfigureActivity outside the expected Samsung Music widget receivers"
+                    )
+                }
+
+                removals += item
+            }
+
+            if (removals.size != widgetReceivers.size) {
+                throw PatchException(
+                    "Expected exactly ${widgetReceivers.size} Samsung widget semConfigureActivity metadata entries; found ${removals.size}"
+                )
+            }
+
+            removals.forEach { it.parentNode.removeChild(it) }
+        }
+    }
+}
+
 /**
  * Redirects the exact One UI additions found in Android framework references
  * in Samsung Music 16.2.46.0 through a cached reflection bridge.
@@ -235,6 +343,7 @@ val nonOneUiCompatibilityPatch = patch(
     compatibleWith(SAMSUNG_MUSIC)
     dependsOn(
         samsungDeviceLibraryManifestPatch,
+        widgetConfigurationBypassPatch,
         oneUiMemberBridgePatch,
         localizedNaturalCollationPatch,
         soundEffectsFallbackPatch,
