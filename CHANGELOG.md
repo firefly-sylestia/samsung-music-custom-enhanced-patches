@@ -1,3 +1,10 @@
+## [1.1.0-dev.1](https://github.com/happymanv-1/samsung-music-custom-patches/compare/v1.0.0...v1.1.0-dev.1) (2026-12-27)
+
+### ✨ New Features
+
+* add Samsung Music 16.2.46.0 non-One UI compatibility ([0ada707](https://github.com/happymanv-1/samsung-music-custom-patches/commit/0ada70709ec04bd1fd68e4657ae16e9a42b9c760))
+* add Samsung Music 16.2.46.0 non-One UI compatibility layer ([8916e97](https://github.com/happymanv-1/samsung-music-custom-patches/commit/8916e97646b4643f480e85306878655d38c1af59))
+
 ## 1.0.0 (2026-12-24)
 
 ### ✨ New Features
