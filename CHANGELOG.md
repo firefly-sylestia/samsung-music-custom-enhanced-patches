@@ -1,3 +1,11 @@
+## Unreleased
+
+### Fixed
+
+* Fix Samsung Music 16.2.46.0 home-screen widget placement on non-One UI launchers by changing the exported widget configuration Activity launch mode from `singleInstance` to `standard`.
+* Confirmed the suspected missing `setResult` was not present in the supplied 16.2.46.0 APK: the valid confirmation path already returns `RESULT_OK` with `appWidgetId` before `finish()`. Cancellation/back paths remain unchanged and retain the default `RESULT_CANCELED` result.
+* No widget receiver or configure-Activity permission restriction was found; both widget receivers and the configure Activity are exported without an app-level permission requirement.
+
 ## [1.1.0](https://github.com/happymanv-1/samsung-music-custom-patches/compare/v1.0.0...v1.1.0) (2026-12-27)
 
 ### ✨ New Features
