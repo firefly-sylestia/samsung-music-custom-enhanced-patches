@@ -120,7 +120,8 @@ private val widgetConfigurationBypassPatch = resourcePatch {
                 }
 
                 val receiver = item.parentNode as? Element
-                if (receiver?.tagName != "receiver" ||
+                if (receiver == null ||
+                    receiver.tagName != "receiver" ||
                     receiver.getAttribute("android:name") !in widgetReceivers
                 ) {
                     throw PatchException(
