@@ -1,3 +1,9 @@
+## [1.1.1-dev.3](https://github.com/happymanv-1/samsung-music-custom-patches/compare/v1.1.1-dev.2...v1.1.1-dev.3) (2026-12-27)
+
+### 🐛 Bug Fixes
+
+* read widget configure attribute from Android namespace ([7697626](https://github.com/happymanv-1/samsung-music-custom-patches/commit/7697626ed30f7640eb78dd3388dc6f9d63c5da24))
+
 ## [1.1.1-dev.2](https://github.com/happymanv-1/samsung-music-custom-patches/compare/v1.1.1-dev.1...v1.1.1-dev.2) (2026-12-27)
 
 ### 🐛 Bug Fixes
