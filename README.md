@@ -20,7 +20,7 @@ https://github.com/happymanv-1/samsung-music-custom-patches
 
 ## What you get
 
-The bundle contains four independent, user-selectable patches. The three visual patches are enabled by default; **Non-One UI Compatibility** is optional and disabled by default. You can enable or disable every patch separately in Morphe Manager.
+The bundle contains five independent, user-selectable patches. The three visual patches and **Custom Library Header** are enabled by default; **Non-One UI Compatibility** is optional and disabled by default. You can enable or disable every patch separately in Morphe Manager.
 
 ### 1. Redesigned Full Player
 
@@ -40,7 +40,11 @@ Adds a subtle artwork-tinted frosted glass style to the floating Mini Player.
 
 This is a standalone appearance option, so you can enable or disable it independently of the Full Player and Library themes.
 
-### 4. Non-One UI Compatibility
+### 4. Custom Library Header
+
+Set a custom title for the Samsung Music Library toolbar from the **Happy Man** settings category. The field is empty by default, so the original **Samsung Music** title remains unchanged. The example text **Happy Man** is only a placeholder; it is not applied unless you type and save a name. Leave the field empty to restore the original title.
+
+### 5. Non-One UI Compatibility
 
 Adds compatibility shims and fallbacks for Samsung Music **16.2.46.0** on non-One UI Android ROMs. Enable this patch alongside whichever visual patches you use when running Samsung Music on a non-One UI device or ROM. It is a separate switch and can be turned off at any time.
 
