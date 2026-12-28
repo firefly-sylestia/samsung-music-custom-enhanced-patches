@@ -86,7 +86,7 @@ public final class LibraryHeaderCustomizationExtension {
             View toolbar = root.findViewById(TOOLBAR_ID);
             if (toolbar == null) return;
 
-            if (!setToolbarTitle(toolbar, customName)) {
+            if (!setToolbarTitle(root, toolbar, customName)) {
                 Log.w(TAG, "Could not locate the native My Music toolbar title view");
             }
         } catch (Throwable error) {
@@ -94,32 +94,24 @@ public final class LibraryHeaderCustomizationExtension {
         }
     }
 
-    private static boolean setToolbarTitle(View toolbar, String title) {
-        Method getTitle = findMethod(toolbar.getClass(), "getTitle", new Class<?>[0]);
-        Method setTitle = findMethod(
-            toolbar.getClass(), "setTitle", new Class<?>[] { CharSequence.class }
-        );
+    private static boolean setToolbarTitle(View root, View toolbar, String title) {
+        String originalName = getApplicationLabel(root.getContext());
 
-        if (setTitle != null) {
-            try {
-                Object current = getTitle == null ? null : getTitle.invoke(toolbar);
-                if (title.equals(current == null ? null : current.toString())) return true;
-                setTitle.invoke(toolbar, title);
-                Log.i(TAG, "Applied custom Library title through native Toolbar API");
-                return true;
-            } catch (Throwable error) {
-                Log.w(TAG, "Native Toolbar title API was unavailable; trying its title view", error);
-            }
-        }
-
-        String originalName = getApplicationLabel(toolbar.getContext());
+        // Edit Samsung's existing title TextView in place. Calling Toolbar.setTitle()
+        // creates a second title on this screen because Samsung already owns a
+        // separate title child; never use the Toolbar title setter here.
         TextView titleView = findTitleTextView(toolbar, originalName, title);
+        if (titleView == null && root != toolbar) {
+            // Some 16.2.46.0 builds place the title view beside the toolbar view
+            // inside the My Music root rather than as one of its descendants.
+            titleView = findTitleTextView(root, originalName, title);
+        }
         if (titleView == null) return false;
 
         if (!title.equals(titleView.getText().toString())) {
             titleView.setText(title);
         }
-        Log.i(TAG, "Applied custom Library title through the native title TextView");
+        Log.i(TAG, "Replaced the existing My Music title TextView in place");
         return true;
     }
 
