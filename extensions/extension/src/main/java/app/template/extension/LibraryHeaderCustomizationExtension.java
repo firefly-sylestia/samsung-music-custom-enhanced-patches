@@ -32,7 +32,7 @@ import java.util.WeakHashMap;
  */
 @SuppressWarnings({"unused", "WeakerAccess"})
 public final class LibraryHeaderCustomizationExtension {
-    private static final String TAG = "LibraryHeaderName";
+    private static final String TAG = "LibraryHeaderAudit";
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
     private static final int TOOLBAR_ID = 0x7f0b0648;
