@@ -1,3 +1,9 @@
+## [1.2.0-dev.3](https://github.com/happymanv-1/samsung-music-custom-patches/compare/v1.2.0-dev.2...v1.2.0-dev.3) (2026-12-28)
+
+### 🐛 Bug Fixes
+
+* add temporary runtime hierarchy audit for Library header ([58c9bdd](https://github.com/happymanv-1/samsung-music-custom-patches/commit/58c9bdd5f8cffe9964965d079e3fb365bf4c2437))
+
 ## [1.2.0-dev.2](https://github.com/happymanv-1/samsung-music-custom-patches/compare/v1.2.0-dev.1...v1.2.0-dev.2) (2026-12-28)
 
 ### 🐛 Bug Fixes
