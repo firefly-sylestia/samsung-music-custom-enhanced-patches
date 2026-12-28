@@ -466,23 +466,4 @@ public final class LibraryHeaderCustomizationExtension {
         return method.invoke(receiver, args);
     }
 
-    private static Method findMethod(Class<?> type, String name, Class<?>[] parameterTypes) {
-        Class<?> current = type;
-        while (current != null) {
-            try {
-                Method method = current.getDeclaredMethod(name, parameterTypes);
-                method.setAccessible(true);
-                return method;
-            } catch (NoSuchMethodException ignored) {
-                current = current.getSuperclass();
-            } catch (RuntimeException error) {
-                return null;
-            }
-        }
-        try {
-            return type.getMethod(name, parameterTypes);
-        } catch (NoSuchMethodException ignored) {
-            return null;
-        }
-    }
 }
