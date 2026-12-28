@@ -1,3 +1,10 @@
+## [1.2.0-dev.1](https://github.com/happymanv-1/samsung-music-custom-patches/compare/v1.1.1...v1.2.0-dev.1) (2026-12-28)
+
+### ✨ New Features
+
+* add customizable Library header setting ([966f9bc](https://github.com/happymanv-1/samsung-music-custom-patches/commit/966f9bc56e4a73de4c7a28664691725b19a26841))
+* add customizable Library header setting ([97ad695](https://github.com/happymanv-1/samsung-music-custom-patches/commit/97ad6954ae7508015965f98fc396af3f299466cf))
+
 ## [1.1.1](https://github.com/happymanv-1/samsung-music-custom-patches/compare/v1.1.0...v1.1.1) (2026-12-27)
 
 ### 🐛 Bug Fixes
