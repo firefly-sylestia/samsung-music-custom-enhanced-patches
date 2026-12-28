@@ -1,3 +1,15 @@
+## [1.2.0-dev.4](https://github.com/happymanv-1/samsung-music-custom-patches/compare/v1.2.0-dev.3...v1.2.0-dev.4) (2026-12-28)
+
+### ✨ New Features
+
+* fingerprint My Music title lifecycle ([9621f41](https://github.com/happymanv-1/samsung-music-custom-patches/commit/9621f418429ec2f2855cd02ad6f67200c49e97c7))
+
+### 🐛 Bug Fixes
+
+* hook the native My Music ActionBar title lifecycle ([08ad6d7](https://github.com/happymanv-1/samsung-music-custom-patches/commit/08ad6d7e8c9e4fe79786964d1ea88e4224b66643))
+* remove duplicate reflection helper ([5e55597](https://github.com/happymanv-1/samsung-music-custom-patches/commit/5e555975e8e08b38732087e8ccd9a3be6dc046a9))
+* use Samsung's native ActionBar title bridge ([9095ab2](https://github.com/happymanv-1/samsung-music-custom-patches/commit/9095ab2d6a599fbadb58d4c28ba1dab0c19939b5))
+
 ## [1.2.0-dev.3](https://github.com/happymanv-1/samsung-music-custom-patches/compare/v1.2.0-dev.2...v1.2.0-dev.3) (2026-12-28)
 
 ### 🐛 Bug Fixes
