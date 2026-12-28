@@ -1,3 +1,9 @@
+## [1.2.0-dev.2](https://github.com/happymanv-1/samsung-music-custom-patches/compare/v1.2.0-dev.1...v1.2.0-dev.2) (2026-12-28)
+
+### 🐛 Bug Fixes
+
+* replace the native Library title in place ([023b19c](https://github.com/happymanv-1/samsung-music-custom-patches/commit/023b19c2d2019c5a42805ffb6425c344af65c925))
+
 ## [1.2.0-dev.1](https://github.com/happymanv-1/samsung-music-custom-patches/compare/v1.1.1...v1.2.0-dev.1) (2026-12-28)
 
 ### ✨ New Features
