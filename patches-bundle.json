@@ -1,8 +1,8 @@
 {
-  "created_at": "2026-12-29T15:08:48",
-  "description": "## [1.0.1](https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/compare/v1.0.0...v1.0.1) (2026-12-29)\n\n### 🐛 Bug Fixes\n\n* restore Happy Man settings entries on 16.2.47.3 ([ef30c16](https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/commit/ef30c166167c09c93e049b9135c961e6e8510c82))",
-  "download_url": "https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/releases/download/v1.0.1/patches-1.0.1.mpp",
+  "created_at": "2026-12-29T15:51:40",
+  "description": "## [1.0.2](https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/compare/v1.0.1...v1.0.2) (2026-12-29)\n\n### 🐛 Bug Fixes\n\n* resolve dialog lambda variable name clash in Theme picker ([05ddc84](https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/commit/05ddc84fedd141bc249c26dd6e91701ef8f77033))\n* restore Full Player on 16.2.47.3 and add native-appearance switches ([8ca105f](https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/commit/8ca105f1ff8086d43c9dac54f22dceac5bd36a17))",
+  "download_url": "https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/releases/download/v1.0.2/patches-1.0.2.mpp",
   "signature_download_url": "",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "public_key": "bP/vigb5xE0HwJpg7egVIRlIJpzZzJAd5LnaphatcQA="
 }
