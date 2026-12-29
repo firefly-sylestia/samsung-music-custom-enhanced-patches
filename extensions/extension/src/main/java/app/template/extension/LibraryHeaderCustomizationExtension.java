@@ -29,7 +29,7 @@ import java.util.WeakHashMap;
  * setTitle() on the fragment Toolbar creates a second title; searching the
  * fragment's view tree cannot reach the host Activity's ActionBar.
  *
- * Samsung Music 16.2.46.0 already exposes that host title through:
+ * Samsung Music 16.2.47.3 already exposes that host title through:
  * okhttp3.internal.platform.android.g.t(Fragment) -> ui.e.c(String).
  */
 @SuppressWarnings({"unused", "WeakerAccess"})
@@ -122,7 +122,7 @@ public final class LibraryHeaderCustomizationExtension {
     }
 
     /**
-     * Uses Samsung's own 16.2.46.0 bridge:
+     * Uses Samsung's own 16.2.47.3 bridge:
      *   g.t(androidx.fragment.app.G) -> com.samsung...ui.e
      *   ui.e.c(String) -> SupportActionBar title
      *

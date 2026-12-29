@@ -1,6 +1,6 @@
 package app.template.patches.samsungmusic.compat
 
-// Derived from bearinmindcat/morphe-patches (GPL-3.0); adapted for Samsung Music 16.2.46.0.
+// Derived from bearinmindcat/morphe-patches (GPL-3.0); adapted for Samsung Music 16.2.47.3.
 
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions

@@ -120,7 +120,7 @@ jobs:
                   "default": True,
               },
               "Non-One UI Compatibility": {
-                  "description": "Adds Samsung framework fallbacks for Samsung Music 16.2.46.0 on non-One UI ROMs.",
+                  "description": "Adds Samsung framework fallbacks for Samsung Music 16.2.47.3 on non-One UI ROMs.",
                   "default": False,
               },
           }

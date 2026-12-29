@@ -25,7 +25,7 @@ import java.util.Map;
 import java.util.WeakHashMap;
 
 /**
- * Small, reversible presentation refinements for Samsung Music 16.2.46.0 Now Playing.
+ * Small, reversible presentation refinements for Samsung Music 16.2.47.3 Now Playing.
  *
  * Only existing Samsung views are styled. Their parents, layout parameters, listeners,
  * playback callbacks, seek handling, and accessibility actions are left untouched.
@@ -35,15 +35,15 @@ public final class NowPlayingRefinementExtension {
     private static final String TAG = "NowPlayingRefinement";
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
-    // IDs and include IDs verified from the Samsung Music 16.2.46.0 APK layouts.
-    private static final int ALBUM_PAGER_ID = 0x7f0b02b3;
-    private static final int ALBUM_TRANSITION_ID = 0x7f0b007e;
-    private static final int TITLE_ID = 0x7f0b062d;
-    private static final int ARTIST_ID = 0x7f0b00ad;
-    private static final int SEEK_BAR_ID = 0x7f0b04f2;
-    private static final int PREVIOUS_ID = 0x7f0b0470;
-    private static final int PLAY_PAUSE_ID = 0x7f0b045e;
-    private static final int NEXT_ID = 0x7f0b0409;
+    // IDs and include IDs verified from the Samsung Music 16.2.47.3 APK layouts.
+    private static final int ALBUM_PAGER_ID = 0x7f0b02fe;
+    private static final int ALBUM_TRANSITION_ID = 0x7f0b00a6;
+    private static final int TITLE_ID = 0x7f0b08d1;
+    private static final int ARTIST_ID = 0x7f0b00cd;
+    private static final int SEEK_BAR_ID = 0x7f0b077e;
+    private static final int PREVIOUS_ID = 0x7f0b06e7;
+    private static final int PLAY_PAUSE_ID = 0x7f0b06c8;
+    private static final int NEXT_ID = 0x7f0b0664;
 
     private static final int FALLBACK_ACCENT = Color.rgb(106, 122, 151);
     private static final WeakHashMap<ViewGroup, PlayerState> STATES = new WeakHashMap<>();

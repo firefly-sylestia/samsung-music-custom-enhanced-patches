@@ -1,4 +1,4 @@
-# Samsung Music 16.2.46.0 — Reverse-engineering notes
+# Samsung Music 16.2.47.3 — Reverse-engineering notes
 
 ## Exact APK verification
 
@@ -7,8 +7,8 @@ The supplied APK was analyzed locally. The following metadata is confirmed from 
 | Field | Verified value |
 |---|---|
 | Package | `com.sec.android.app.music` |
-| Version name | `16.2.46.0` |
-| Version code | `1624600200` |
+| Version name | `16.2.47.3` |
+| Version code | `1624703200` |
 | Minimum SDK | `28` |
 | Target SDK | `36` |
 | Compile SDK | `36` |
@@ -77,7 +77,7 @@ The Full Player resource hierarchy and view IDs below were read from the binary 
 - The `full_player_controller` resource (`0x7f0e01e0`) resolves to `res/Or2.xml` (a merge layout). It contains the list / queue action (`list_button`, `0x7f0b032a`), favourite (`favorite_button`, `0x7f0b0270`), add-to-playlist (`add_to_playlist_button`, `0x7f0b006a`), seek bar (`0x7f0b04f2`), shuffle (`0x7f0b055b`), previous (`0x7f0b0470`), play/pause (`0x7f0b045e`), next (`0x7f0b0409`), and repeat (`0x7f0b04b0`) controls. `res/FV1.xml` is not the resource referenced by `full_player_controller`.
 - `res/351.xml` is the native `AppCompatSeekBar`; `res/pB.xml` and `res/C3.xml` are the native title and artist `FixedWidthTextView` layouts. The previous / next controls use Samsung's `MusicImageButton`; play/pause uses `MusicAnimationButton`.
 
-The Dev28 patch looks up only these existing views. It does not replace Samsung's layouts, move controls, install click listeners, or modify playback / seek callbacks. Resource names and obfuscated details are specific to version `16.2.46.0`.
+The Dev28 patch looks up only these existing views. It does not replace Samsung's layouts, move controls, install click listeners, or modify playback / seek callbacks. Resource names and obfuscated details are specific to version `16.2.47.3`.
 
 ### Native transport-row geometry
 
@@ -128,7 +128,7 @@ The current opt-in implementation is maintained in:
 - Patch: `patches/src/main/kotlin/app/template/patches/samsungmusic/InlineLyricsPatch.kt`
 - Extension: `extensions/extension/src/main/java/app/template/extension/InlineLyricsExtension.java`
 
-The implementation uses the Samsung Music 16.2.46.0 lyrics model and player-position chain. It does not request or parse a second lyrics source.
+The implementation uses the Samsung Music 16.2.47.3 lyrics model and player-position chain. It does not request or parse a second lyrics source.
 
 ### Inline card and independent lyrics panel
 
@@ -180,7 +180,7 @@ A separate opt-in patch, `Mini Player Liquid Glass`, has been added using the ve
 - The translucent glass colour is sampled from the largest visible artwork `ImageView` in the Mini Player view; the same treatment is reused for the inline-lyrics card.
 - Patch is opt-in (`default = false`). It still requires a dedicated device-acceptance pass for touch feedback, clipping, rounded shape, and lifecycle before being marked stable.
 
-## My Music Library hierarchy — Samsung Music 16.2.46.0
+## My Music Library hierarchy — Samsung Music 16.2.47.3
 
 The Library's tab host and representative list/grid layouts were decoded from the supplied APK.
 
@@ -216,7 +216,7 @@ The Library's tab host and representative list/grid layouts were decoded from th
 - Samsung's SESL popup menu layouts are global/shared resources. The first Dev30 pass does not replace them; popup styling is deferred until the exact Library menu host is verified, to avoid changing dialogs or menus elsewhere in Samsung Music.
 
 
-## Aurora Glass integration notes — Samsung Music 16.2.46.0
+## Aurora Glass integration notes — Samsung Music 16.2.47.3
 
 The integrated visual candidate continues to use the verified My Music host and player IDs above.
 
@@ -236,3 +236,14 @@ The integrated visual candidate continues to use the verified My Music host and 
 - Full-page fragment roots hosted by the My Music ViewPager are detected by their measured bounds. Only opaque full-page background surfaces receive a translucent veil; their original backgrounds are restored during My Music teardown.
 - The Aurora backdrop now draws a tiny centre-cropped album-art bitmap after three 3x3 box-blur passes. The original live Drawable bounds are never changed. Dimming is based on the blurred bitmap's average luminance.
 - Full Player no longer overrides the native album-art ImageView ScaleType. Transport styling is applied to the lowest common container of the five native buttons as a measured inset capsule; button sizes, LayoutParams, backgrounds, listeners and accessibility actions remain native.
+
+## Samsung Music 16.2.47.3 target update
+
+- Package: `com.sec.android.app.music`
+- Version name: `16.2.47.3`
+- Version code: `1624703200`
+- APK SHA-256: `77f5fd0a40953318704fb48a9fcb1691f378331244a49476644a5b664b4f8b9f`
+- APK size: `35792247` bytes
+- Min SDK: 30; target SDK: 36
+- UI note: 16.2.47.3 uses a One UI 9.5 redesign. Full Player is now `ui.player.fullplayer.p`; Mini Player is `ui.player.miniplayer.d`; lyrics are `ui.player.lyrics.k` with position helper `ui.player.lyrics.s`; settings is `ui.settings.A`; My Music is `ui.mymusic.MyMusicFragment` (TabLayout + ViewPager2).
+- Fingerprints and extension resource IDs were migrated by exact class/method/string and resource-name lookup. Re-verify on a device after the GitHub Actions build.

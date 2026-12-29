@@ -29,6 +29,7 @@ public final class GlassPreviewView extends View {
     private int blurRadiusDp = 18;
     private int opacityPercent = 32;
     private int cornerRadiusDp = 18;
+    private boolean glassEnabled = true;
 
     public GlassPreviewView(Context context) {
         super(context);
@@ -44,9 +45,14 @@ public final class GlassPreviewView extends View {
     }
 
     public void setSettings(int blur, int opacity, int cornerRadius) {
+        setSettings(blur, opacity, cornerRadius, true);
+    }
+
+    public void setSettings(int blur, int opacity, int cornerRadius, boolean enabled) {
         blurRadiusDp = Math.max(0, Math.min(40, blur));
         opacityPercent = Math.max(0, Math.min(90, opacity));
         cornerRadiusDp = Math.max(0, Math.min(28, cornerRadius));
+        glassEnabled = enabled;
         invalidate();
     }
 
@@ -57,7 +63,7 @@ public final class GlassPreviewView extends View {
         float height = getHeight();
         if (width <= 0.0f || height <= 0.0f) return;
 
-        if (backdrop != null && canvas.isHardwareAccelerated()) {
+        if (backdrop != null && canvas.isHardwareAccelerated() && glassEnabled) {
             int w = Math.max(1, getWidth());
             int h = Math.max(1, getHeight());
             backdrop.setPosition(0, 0, w, h);
@@ -80,14 +86,21 @@ public final class GlassPreviewView extends View {
         int save = canvas.save();
         canvas.clipPath(clip);
 
-        int tintAlpha = Math.round(255.0f * opacityPercent / 100.0f);
+        int tintAlpha = glassEnabled
+            ? Math.round(255.0f * opacityPercent / 100.0f)
+            : 255;
         paint.setStyle(Paint.Style.FILL);
         paint.setShader(new android.graphics.LinearGradient(
             card.left, card.top, card.right, card.bottom,
-            new int[] {
-                Color.argb(tintAlpha, 48, 49, 56),
-                Color.argb(tintAlpha, 34, 36, 43)
-            },
+            glassEnabled
+                ? new int[] {
+                    Color.argb(tintAlpha, 48, 49, 56),
+                    Color.argb(tintAlpha, 34, 36, 43)
+                }
+                : new int[] {
+                    Color.rgb(30, 31, 36),
+                    Color.rgb(20, 21, 25)
+                },
             null,
             Shader.TileMode.CLAMP
         ));

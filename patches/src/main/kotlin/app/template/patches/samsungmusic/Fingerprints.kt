@@ -7,18 +7,18 @@ import app.morphe.patcher.opcode
 import com.android.tools.smali.dexlib2.Opcode
 
 /**
- * Fingerprints derived from the exact Samsung Music 16.2.46.0 DEX files.
+ * Fingerprints derived from the exact Samsung Music 16.2.47.3 DEX files.
  *
  * The app uses short/obfuscated method names. Keep these matches version-gated
  * and do not assume that they remain valid for another Samsung Music release.
  */
 object FullPlayerCreateUiFingerprint : Fingerprint(
-    definingClass = "Lcom/samsung/android/app/music/player/fullplayer/k;",
-    name = "d",
+    definingClass = "Lcom/samsung/android/app/music/ui/player/fullplayer/p;",
+    name = "r",
     returnType = "V",
     parameters = listOf(
         "Landroid/view/ViewGroup;",
-        "Lcom/samsung/context/sdk/samsunganalytics/internal/c;"
+        "Landroidx/work/impl/model/l;"
     ),
     strings = listOf(
         "onViewCreated",
@@ -32,16 +32,16 @@ object FullPlayerCreateUiFingerprint : Fingerprint(
  * static factory. The callback must be replaced only after the factory has assigned it.
  */
 object FullPlayerLyricsControllerFactoryFingerprint : Fingerprint(
-    definingClass = "Lcom/samsung/android/app/music/player/fullplayer/k;",
-    name = "u",
-    returnType = "Lcom/samsung/android/app/music/lyrics/v3/e;",
-    parameters = listOf("Lcom/samsung/android/app/music/player/fullplayer/k;")
+    definingClass = "Lcom/samsung/android/app/music/ui/player/fullplayer/p;",
+    name = "w",
+    returnType = "Lcom/samsung/android/app/music/ui/player/lyrics/k;",
+    parameters = listOf("Lcom/samsung/android/app/music/ui/player/fullplayer/p;")
 )
 
 /** Full Player scene-detach boundary used to clean up extension-owned UI. */
 object FullPlayerDetachFingerprint : Fingerprint(
-    definingClass = "Lcom/samsung/android/app/music/player/fullplayer/k;",
-    name = "j",
+    definingClass = "Lcom/samsung/android/app/music/ui/player/fullplayer/p;",
+    name = "i",
     returnType = "V",
     parameters = listOf("Landroid/view/ViewGroup;"),
     strings = listOf(
@@ -52,7 +52,7 @@ object FullPlayerDetachFingerprint : Fingerprint(
 
 /** Final disposal of the Full Player controller; clears all extension session state. */
 object FullPlayerReleaseFingerprint : Fingerprint(
-    definingClass = "Lcom/samsung/android/app/music/player/fullplayer/k;",
+    definingClass = "Lcom/samsung/android/app/music/ui/player/fullplayer/p;",
     name = "release",
     returnType = "V",
     parameters = emptyList()
@@ -60,10 +60,10 @@ object FullPlayerReleaseFingerprint : Fingerprint(
 
 /** Full Player metadata callback. Clears the previous track's lyric model. */
 object FullPlayerMetadataChangedFingerprint : Fingerprint(
-    definingClass = "Lcom/samsung/android/app/music/player/fullplayer/k;",
-    name = "m",
+    definingClass = "Lcom/samsung/android/app/music/ui/player/fullplayer/p;",
+    name = "t",
     returnType = "V",
-    parameters = listOf("Lcom/samsung/android/app/musiclibrary/core/service/v3/aidl/model/d;"),
+    parameters = listOf("Lcom/samsung/android/app/music/data/repository/model/player/c;"),
     strings = listOf(
         "onMetaChanged :",
         "lyricsController"
@@ -72,21 +72,21 @@ object FullPlayerMetadataChangedFingerprint : Fingerprint(
 
 /** Full Player playback-state callback, observed without changing Samsung's state handling. */
 object FullPlayerPlaybackStateChangedFingerprint : Fingerprint(
-    definingClass = "Lcom/samsung/android/app/music/player/fullplayer/k;",
+    definingClass = "Lcom/samsung/android/app/music/ui/player/fullplayer/p;",
     name = "f",
     returnType = "V",
-    parameters = listOf("Lcom/samsung/android/app/musiclibrary/core/service/v3/aidl/model/f;"),
+    parameters = listOf("Lcom/samsung/android/app/music/data/repository/model/player/e;"),
     strings = listOf("lyricsController")
 )
 
 /** Mini Player scene setup. Included for the later Liquid Glass mini-player patch. */
 object MiniPlayerCreateUiFingerprint : Fingerprint(
-    definingClass = "Lcom/samsung/android/app/music/player/miniplayer/e;",
-    name = "d",
+    definingClass = "Lcom/samsung/android/app/music/ui/player/miniplayer/d;",
+    name = "r",
     returnType = "V",
     parameters = listOf(
         "Landroid/view/ViewGroup;",
-        "Lcom/samsung/context/sdk/samsunganalytics/internal/c;"
+        "Landroidx/work/impl/model/l;"
     ),
     strings = listOf(
         " ms\tcreateUi[Mini] |\t",
@@ -95,22 +95,22 @@ object MiniPlayerCreateUiFingerprint : Fingerprint(
     )
 )
 
-/** Mini Player scene teardown. Exact j(ViewGroup) boundary for this target APK. */
+/** Mini Player scene teardown. Exact i(ViewGroup) boundary for this target APK. */
 object MiniPlayerDetachFingerprint : Fingerprint(
-    definingClass = "Lcom/samsung/android/app/music/player/miniplayer/e;",
-    name = "j",
+    definingClass = "Lcom/samsung/android/app/music/ui/player/miniplayer/d;",
+    name = "i",
     returnType = "V",
     parameters = listOf("Landroid/view/ViewGroup;")
 )
 
 /** Receives Samsung Music's loaded lyric data and configures its synced-lyrics view. */
 object SyncedLyricsLoadedFingerprint : Fingerprint(
-    definingClass = "Lcom/samsung/android/app/music/lyrics/v3/e;",
-    name = "c",
+    definingClass = "Lcom/samsung/android/app/music/ui/player/lyrics/k;",
+    name = "h",
     returnType = "V",
     parameters = listOf(
         "J",
-        "Lcom/samsung/android/app/musiclibrary/core/meta/lyric/data/c;",
+        "Lcom/samsung/android/app/music/data/repository/player/lyric/data/c;",
         "Ljava/lang/Object;"
     ),
     strings = listOf(
@@ -124,13 +124,13 @@ object SyncedLyricsLoadedFingerprint : Fingerprint(
  * The MOVE_RESULT immediately after data.h.u0(long) holds the active line index.
  */
 object SyncedLyricPositionFingerprint : Fingerprint(
-    definingClass = "Lcom/samsung/android/app/music/lyrics/v3/g;",
+    definingClass = "Lcom/samsung/android/app/music/ui/player/lyrics/s;",
     name = "c",
     returnType = "J",
     parameters = listOf("I"),
     filters = listOf(
         methodCall(
-            definingClass = "Lcom/samsung/android/app/musiclibrary/core/meta/lyric/data/h;",
+            definingClass = "Lcom/samsung/android/app/music/data/repository/player/lyric/data/i;",
             name = "u0"
         ),
         opcode(Opcode.MOVE_RESULT, MatchAfterImmediately())
@@ -140,8 +140,8 @@ object SyncedLyricPositionFingerprint : Fingerprint(
 
 /** Samsung Music's native Preferences screen lifecycle. */
 object MusicSettingsOnViewCreatedFingerprint : Fingerprint(
-    definingClass = "Lcom/samsung/android/app/music/settings/B;",
-    name = "onViewCreated",
+    definingClass = "Lcom/samsung/android/app/music/ui/settings/A;",
+    name = "z0",
     returnType = "V",
     parameters = listOf("Landroid/view/View;", "Landroid/os/Bundle;"),
     strings = listOf("preferenceKey")
@@ -150,10 +150,10 @@ object MusicSettingsOnViewCreatedFingerprint : Fingerprint(
 
 /** Mini Player album-art loader; invoked whenever a new track's artwork is requested. */
 object MiniPlayerAlbumUpdatedFingerprint : Fingerprint(
-    definingClass = "Lcom/samsung/android/app/music/player/miniplayer/h;",
-    name = "e",
+    definingClass = "Lcom/samsung/android/app/music/ui/player/miniplayer/g;",
+    name = "l",
     returnType = "V",
-    parameters = listOf("Lcom/samsung/android/app/musiclibrary/core/service/v3/aidl/model/d;"),
+    parameters = listOf("Lcom/samsung/android/app/music/data/repository/model/player/c;"),
     strings = listOf(
         "com.samsung.android.app.music.metadata.ALBUM_ID",
         "com.samsung.android.app.music.metadata.CP_ATTRS"
@@ -163,8 +163,8 @@ object MiniPlayerAlbumUpdatedFingerprint : Fingerprint(
 
 /** Samsung Music's actual Settings preference click dispatcher. */
 object MusicSettingsPreferenceClickFingerprint : Fingerprint(
-    definingClass = "Lcom/samsung/android/app/music/settings/B;",
-    name = "s0",
+    definingClass = "Lcom/samsung/android/app/music/ui/settings/A;",
+    name = "U0",
     returnType = "Z",
     parameters = listOf("Landroidx/preference/Preference;")
 )
@@ -172,28 +172,22 @@ object MusicSettingsPreferenceClickFingerprint : Fingerprint(
 
 /** Samsung Music's native Lyrics V3 visibility callback; observer-only hook. */
 object NativeLyricsVisibilityFingerprint : Fingerprint(
-    definingClass = "Lcom/samsung/android/app/music/lyrics/v3/e;",
+    definingClass = "Lcom/samsung/android/app/music/ui/player/lyrics/k;",
     name = "e",
     returnType = "V",
-    parameters = listOf("Lcom/samsung/android/app/music/lyrics/v3/e;", "Z"),
+    parameters = listOf("Lcom/samsung/android/app/music/ui/player/lyrics/k;", "Z"),
     strings = listOf("updateLyricsViewVisibility - ")
 )
 
 
 /** Samsung Music's My Music tab setup, including the native ViewPager and ScrollableTabLayout. */
 object MyMusicTabViewSetupFingerprint : Fingerprint(
-    definingClass = "Lcom/samsung/android/app/music/main/E;",
-    name = "x0",
+    definingClass = "Lcom/samsung/android/app/music/ui/mymusic/MyMusicFragment;",
+    name = "z0",
     returnType = "V",
     parameters = listOf(
         "Landroid/view/View;",
-        "Landroid/os/Bundle;",
-        "Z"
-    ),
-    strings = listOf(
-        "viewPager",
-        "tabLayout",
-        "ViewPager.Adapter should implement ScrollableTabAdapter"
+        "Landroid/os/Bundle;"
     )
 )
 
@@ -202,10 +196,10 @@ object MyMusicTabViewSetupFingerprint : Fingerprint(
  * The first Log.i call is followed by the cached SoundAlive availability IF_EQZ.
  */
 object SoundAliveLaunchFingerprint : Fingerprint(
-    definingClass = "Lcom/samsung/android/app/music/util/d;",
-    name = "o",
+    definingClass = "Lcom/samsung/android/app/music/util/x;",
+    name = "b",
     returnType = "V",
-    parameters = listOf("Landroidx/fragment/app/L;", "I", "Z"),
+    parameters = listOf("Landroidx/fragment/app/E;", "I", "Z"),
     strings = listOf(
         "android.media.action.DISPLAY_AUDIO_EFFECT_CONTROL_PANEL",
         "launch() but no action."
@@ -214,44 +208,9 @@ object SoundAliveLaunchFingerprint : Fingerprint(
 
 /** Samsung Music 16.2.46.0 media-browser caller/signature validation method. */
 object MediaBrowserCallerFingerprint : Fingerprint(
-    definingClass = "Lcom/samsung/android/app/musiclibrary/core/service/browser/b;",
+    definingClass = "Lcom/samsung/android/app/music/data/repository/player/browser/b;",
     name = "a",
     returnType = "Z",
     parameters = listOf("Landroid/content/Context;", "Ljava/lang/String;"),
     strings = listOf("This request is not valid name")
 )
-
-/** My Music fragment resume: reapply its optional custom Activity ActionBar title. */
-object MyMusicFragmentResumeFingerprint : Fingerprint(
-    definingClass = "Lcom/samsung/android/app/music/main/E;",
-    name = "onResume",
-    returnType = "V",
-    parameters = emptyList()
-)
-
-/** My Music fragment pause: restore the original host Activity title. */
-object MyMusicFragmentPauseFingerprint : Fingerprint(
-    definingClass = "Lcom/samsung/android/app/music/main/E;",
-    name = "onPause",
-    returnType = "V",
-    parameters = emptyList()
-)
-
-/**
- * The common Samsung Music fragment visibility callbacks. The runtime extension
- * filters these callbacks to the exact My Music fragment class before acting.
- */
-object MusicFragmentMenuVisibilityFingerprint : Fingerprint(
-    definingClass = "Lcom/samsung/android/app/musiclibrary/ui/k;",
-    name = "setMenuVisibility",
-    returnType = "V",
-    parameters = listOf("Z")
-)
-
-object MusicFragmentUserVisibleHintFingerprint : Fingerprint(
-    definingClass = "Lcom/samsung/android/app/musiclibrary/ui/k;",
-    name = "setUserVisibleHint",
-    returnType = "V",
-    parameters = listOf("Z")
-)
-

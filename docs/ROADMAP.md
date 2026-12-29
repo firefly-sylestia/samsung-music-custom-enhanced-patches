@@ -1,6 +1,6 @@
 # Development Roadmap
 
-Baseline: Samsung Music `16.2.46.0`.
+Baseline: Samsung Music `16.2.47.3`.
 
 ## Dev45 withdrawal and Dev46 recovery
 
@@ -18,9 +18,9 @@ Future work on those two issues must be isolated from the lyrics attach/detach l
 - Log the inline overlay's visibility / touch state when no lyrics are available, and log Full Lyrics Dialog show, dismiss, and native LyricsView visibility restoration.
 - Keep attach(), detach(), setLyrics(), and clearLyrics() unchanged. No native album animation is disabled and no card-positioning strategy is changed in this diagnostic pass.
 
-Device acceptance must confirm the new fingerprint matches Samsung Music 16.2.46.0, capture Play/Pause motion logs, check manual and automatic lyrics scrolling, and reproduce the no-lyrics track transition with Logcat enabled. Only then should a separate minimal position fix be chosen for the original title overlap or any player-black-screen regression.
+Device acceptance must confirm the new fingerprint matches Samsung Music 16.2.47.3, capture Play/Pause motion logs, check manual and automatic lyrics scrolling, and reproduce the no-lyrics track transition with Logcat enabled. Only then should a separate minimal position fix be chosen for the original title overlap or any player-black-screen regression.
 
-Baseline: Samsung Music `16.2.46.0`, latest published patch bundle Dev35.
+Baseline: Samsung Music `16.2.47.3`, latest published patch bundle Dev35.
 
 The roadmap is deliberately incremental. Each runtime feature should be developed on its own branch, built in CI, and tested on the target Samsung Music version before the next dependent feature starts.
 

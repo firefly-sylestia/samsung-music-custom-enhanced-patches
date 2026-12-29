@@ -1,10 +1,10 @@
-# Samsung Music 16.2.46.0 — Non-One UI compatibility analysis
+# Samsung Music 16.2.47.3 — Non-One UI compatibility analysis
 
-Target APK: `com.sec.android.app.music`  
-Version: `16.2.46.0`  
-Version code: `1624600200`  
-Min SDK: `28`  
-Target SDK: `36`  
+Target APK: `com.sec.android.app.music`
+Version: `16.2.47.3`
+Version code: `1624703200`
+Min SDK: `28`
+Target SDK: `36`
 APK SHA-256: `9d1e35cf0311f6713acd213df0253ac998a00db84404e047de5cb0d734f06235`
 
 Analysis was performed against the supplied APK's `classes.dex`, `classes2.dex`, and binary `AndroidManifest.xml`. Counts below use the same matching rules as the adapted patch helpers rather than carrying forward the 16.2.45.1 constants.

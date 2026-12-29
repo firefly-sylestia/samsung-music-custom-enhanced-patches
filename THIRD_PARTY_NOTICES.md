@@ -10,6 +10,6 @@ The compatibility bridge and Samsung framework shim sources under `extensions/sa
 - Original author / maintainer: `bearinmindcat`
 - License: GNU General Public License, version 3 (GPL-3.0)
 
-The copied and adapted portions remain under GPL-3.0. The destination repository's `LICENSE` contains the full license text. Adaptations in this repository include target-specific manifest handling, exact DEX counts, and SoundAlive / MediaBrowser fingerprints for Samsung Music 16.2.46.0.
+The copied and adapted portions remain under GPL-3.0. The destination repository's `LICENSE` contains the full license text. Adaptations in this repository include target-specific manifest handling, exact DEX counts, and SoundAlive / MediaBrowser fingerprints for Samsung Music 16.2.47.3.
 
 This notice does not imply endorsement by the upstream author, Samsung, or the Morphe team.

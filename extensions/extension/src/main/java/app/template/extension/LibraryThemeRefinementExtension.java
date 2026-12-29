@@ -48,7 +48,7 @@ import java.util.Map;
 import java.util.WeakHashMap;
 
 /**
- * Restrained Library styling for Samsung Music 16.2.46.0.
+ * Restrained Library styling for Samsung Music 16.2.47.3.
  *
  * This extension intentionally depends only on Android framework view classes.
  * Samsung's RecyclerView implementation is discovered as a ViewGroup by class
@@ -66,15 +66,15 @@ public final class LibraryThemeRefinementExtension {
         new WeakReference<>(null);
     private static long miniPlayerArtworkGeneration;
 
-    private static final int TOOLBAR_ID = 0x7f0b0648;
-    // Exact IDs resolved from resources.arsc for Samsung Music 16.2.46.0.
-    private static final int MENU_LAUNCH_SEARCH_ID = 0x7f0b039b;
-    private static final int MENU_LAUNCH_SETTING_ID = 0x7f0b039c;
-    private static final int VIEW_PAGER_ID = 0x7f0b067a;
-    private static final int TAB_LAYOUT_ID = 0x7f0b05dc;
-    private static final int TAB_TEXT_ID = 0x7f0b05dd;
-    private static final int ITEM_VIEW_ID = 0x7f0b0310;
-    private static final int THUMBNAIL_ID = 0x7f0b060f;
+    private static final int TOOLBAR_ID = 0x7f0b08ec;
+    // Exact IDs resolved from resources.arsc for Samsung Music 16.2.47.3.
+    private static final int MENU_LAUNCH_SEARCH_ID = 0x7f0b05f7;
+    private static final int MENU_LAUNCH_SETTING_ID = 0x7f0b05f8;
+    private static final int VIEW_PAGER_ID = 0x7f0b092b;
+    private static final int TAB_LAYOUT_ID = 0x7f0b0886;
+    private static final int TAB_TEXT_ID = 0;
+    private static final int ITEM_VIEW_ID = 0x7f0b0555;
+    private static final int THUMBNAIL_ID = 0x7f0b08b9;
 
     private static final int LIST_ARTWORK_RADIUS_DP = 8;
     private static final int GRID_ARTWORK_RADIUS_DP = 12;
@@ -413,7 +413,7 @@ public final class LibraryThemeRefinementExtension {
         if (controller == null) return;
         MAIN.postDelayed(() -> {
             try {
-                Object albumController = readObfuscatedField(controller, "m");
+                Object albumController = readObfuscatedField(controller, "l");
                 if (albumController != null) onMiniPlayerAlbumUpdated(albumController);
             } catch (Throwable error) {
                 Log.w(TAG, "Could not resolve current Mini Player album source", error);
@@ -1430,7 +1430,7 @@ public final class LibraryThemeRefinementExtension {
     }
 
     private static void collectTabLabels(View view, ArrayList<TextView> output) {
-        if (view.getId() == TAB_TEXT_ID && view instanceof TextView) {
+        if (view instanceof TextView && (TAB_TEXT_ID == 0 || view.getId() == TAB_TEXT_ID)) {
             output.add((TextView) view);
         }
         if (view instanceof ViewGroup) {

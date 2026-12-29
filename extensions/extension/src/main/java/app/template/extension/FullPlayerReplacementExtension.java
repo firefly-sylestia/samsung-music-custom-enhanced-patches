@@ -81,25 +81,25 @@ public final class FullPlayerReplacementExtension {
         Executors.newSingleThreadExecutor();
     private static final Map<Object, Object> LATEST_METADATA_BY_CONTROLLER =
         new WeakHashMap<>();
-    private static final int CONTROLLER_ROOT_ID = 0x7f0b01b7;
-    private static final int BACKGROUND_CONTAINER_ID = 0x7f0b00c7;
-    private static final int BACKGROUND_VIEW_ID = 0x7f0b00c9;
-    private static final int PLAYER_TOOLBAR_ID = 0x7f0b0463;
-    private static final int NAVIGATION_BAR_BG_ID = 0x7f0b03fa;
+    private static final int CONTROLLER_ROOT_ID = 0x7f0b01ea;
+    private static final int BACKGROUND_CONTAINER_ID = 0x7f0b00e9;
+    private static final int BACKGROUND_VIEW_ID = 0x7f0b00ea;
+    private static final int PLAYER_TOOLBAR_ID = 0x7f0b06ce;
+    private static final int NAVIGATION_BAR_BG_ID = 0;
 
-    private static final int ALBUM_PAGER_ID = 0x7f0b02b3;
-    private static final int ALBUM_TRANSITION_ID = 0x7f0b007e;
-    private static final int TITLE_ID = 0x7f0b062d;
-    private static final int ARTIST_ID = 0x7f0b00ad;
-    private static final int SEEK_BAR_ID = 0x7f0b04f2;
-    private static final int QUEUE_ID = 0x7f0b032a;
-    private static final int FAVORITE_ID = 0x7f0b0270;
-    private static final int ADD_PLAYLIST_ID = 0x7f0b006a;
-    private static final int SHUFFLE_ID = 0x7f0b055b;
-    private static final int PREVIOUS_ID = 0x7f0b0470;
-    private static final int PLAY_PAUSE_ID = 0x7f0b045e;
-    private static final int NEXT_ID = 0x7f0b0409;
-    private static final int REPEAT_ID = 0x7f0b04b0;
+    private static final int ALBUM_PAGER_ID = 0x7f0b02fe;
+    private static final int ALBUM_TRANSITION_ID = 0x7f0b00a6;
+    private static final int TITLE_ID = 0x7f0b08d1;
+    private static final int ARTIST_ID = 0x7f0b00cd;
+    private static final int SEEK_BAR_ID = 0x7f0b077e;
+    private static final int QUEUE_ID = 0x7f0b0572;
+    private static final int FAVORITE_ID = 0x7f0b02ae;
+    private static final int ADD_PLAYLIST_ID = 0x7f0b008e;
+    private static final int SHUFFLE_ID = 0x7f0b07f8;
+    private static final int PREVIOUS_ID = 0x7f0b06e7;
+    private static final int PLAY_PAUSE_ID = 0x7f0b06c8;
+    private static final int NEXT_ID = 0x7f0b0664;
+    private static final int REPEAT_ID = 0x7f0b0727;
 
     private static final Pattern TIME_LABEL = Pattern.compile(
         "^\\s*(?:\\d{1,2}:)?\\d{1,2}:\\d{2}\\s*$"

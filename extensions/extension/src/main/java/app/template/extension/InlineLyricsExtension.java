@@ -52,7 +52,7 @@ import java.util.WeakHashMap;
 import java.util.ArrayList;
 
 /**
- * Small, optional inline-lyrics overlay for Samsung Music 16.2.46.0.
+ * Small, optional inline-lyrics overlay for Samsung Music 16.2.47.3.
  *
  * It reuses Samsung Music's own synced-lyrics data model and the same player
  * position source used by the app's Lyrics V3 controller. Reflection is used
@@ -71,15 +71,15 @@ public final class InlineLyricsExtension {
         new WeakHashMap<>();
     private static final WeakHashMap<ViewGroup, CardPositionObserver> POSITION_OBSERVERS =
         new WeakHashMap<>();
-    private static final int FULL_PLAYER_CONTENT_ROOT_VIEW_ID = 0x7f0b01b7;
-    private static final int LIST_BUTTON_VIEW_ID = 0x7f0b032a;
-    private static final int FAVORITE_BUTTON_VIEW_ID = 0x7f0b0270;
-    private static final int ADD_TO_PLAYLIST_BUTTON_VIEW_ID = 0x7f0b006a;
-    private static final int ALBUM_VIEW_PAGER_VIEW_ID = 0x7f0b02b3;
-    private static final int ALBUM_TRANSITION_VIEW_ID = 0x7f0b007e;
-    private static final int ARTIST_VIEW_ID = 0x7f0b00ad;
+    private static final int FULL_PLAYER_CONTENT_ROOT_VIEW_ID = 0x7f0b01ea;
+    private static final int LIST_BUTTON_VIEW_ID = 0x7f0b0572;
+    private static final int FAVORITE_BUTTON_VIEW_ID = 0x7f0b02ae;
+    private static final int ADD_TO_PLAYLIST_BUTTON_VIEW_ID = 0x7f0b008e;
+    private static final int ALBUM_VIEW_PAGER_VIEW_ID = 0x7f0b02fe;
+    private static final int ALBUM_TRANSITION_VIEW_ID = 0x7f0b00a6;
+    private static final int ARTIST_VIEW_ID = 0x7f0b00cd;
     // Used only to measure the marquee title bounds; the title view is never translated.
-    private static final int PLAYER_TITLE_VIEW_ID = 0x7f0b062d;
+    private static final int PLAYER_TITLE_VIEW_ID = 0x7f0b08d1;
     private static final int[] ACTION_ROW_ANCHOR_IDS = {
         LIST_BUTTON_VIEW_ID,
         FAVORITE_BUTTON_VIEW_ID,
@@ -140,6 +140,7 @@ public final class InlineLyricsExtension {
     private static int glassOpacityPercent = 32;
     // 0dp keeps the Mini Player rectangular; higher values round its outer surface.
     private static int miniPlayerCornerRadiusDp = 18;
+    private static boolean miniPlayerGlassEnabled = true;
     private static final WeakHashMap<View, GlassBackdropDrawable> GLASS_BACKDROPS = new WeakHashMap<>();
     private static final WeakHashMap<View, MiniPlayerGlassState> MINI_PLAYER_GLASS_STATES =
         new WeakHashMap<>();
@@ -1187,7 +1188,7 @@ public final class InlineLyricsExtension {
 
     /**
      * Styles the actual inflated Mini Player view held by the Samsung Music
-     * controller (field k), not the external scene host (field j).
+     * controller (field j), not an external scene host.
      */
     public static void styleMiniPlayer(Object controller) {
         if (controller == null) return;
@@ -1196,7 +1197,7 @@ public final class InlineLyricsExtension {
         final long generation = ++miniPlayerAttachGeneration;
 
         try {
-            Object albumController = readField(controller, "m");
+            Object albumController = readField(controller, "l");
             if (albumController != null) {
                 activeMiniPlayerAlbumController = new WeakReference<>(albumController);
             }
@@ -1218,7 +1219,7 @@ public final class InlineLyricsExtension {
             || activeMiniPlayerController.get() != controller) return;
 
         try {
-            Object miniPlayerObject = readField(controller, "k");
+            Object miniPlayerObject = readField(controller, "j");
             if (!(miniPlayerObject instanceof View)) {
                 if (attempt < 4) {
                     MAIN.postDelayed(
@@ -1226,7 +1227,7 @@ public final class InlineLyricsExtension {
                         160L
                     );
                 } else {
-                    Log.w(TAG, "styleMiniPlayer: controller field k is not a View after retries");
+                    Log.w(TAG, "styleMiniPlayer: controller field j is not a View after retries");
                 }
                 return;
             }
@@ -1272,6 +1273,10 @@ public final class InlineLyricsExtension {
 
     private static void applyMiniPlayerGlass(View miniPlayerView) {
         if (miniPlayerView == null) return;
+        if (!miniPlayerGlassEnabled) {
+            restoreMiniPlayerGlass(miniPlayerView);
+            return;
+        }
 
         try {
             MiniPlayerGlassState state = MINI_PLAYER_GLASS_STATES.get(miniPlayerView);
@@ -1293,6 +1298,7 @@ public final class InlineLyricsExtension {
             int tint = artwork == null
                 ? FALLBACK_GLASS_COLOR
                 : sampleViewColor(artwork);
+            Drawable artworkDrawable = artwork == null ? null : artwork.getDrawable();
             // This method is running after Samsung's Mini Player album switcher
             // has supplied its current image. Use that exact drawable rather than
             // a possibly still-attached but hidden Full Player from the previous scene.
@@ -1305,9 +1311,16 @@ public final class InlineLyricsExtension {
             ViewGroup parent = miniPlayerView.getParent() instanceof ViewGroup
                 ? (ViewGroup) miniPlayerView.getParent()
                 : null;
+            // The Mini Player often sits in a small wrapper whose only child is
+            // the player itself. Record from the window root and walk the path to
+            // this view so the blur uses the real screen content behind it.
+            View rootView = miniPlayerView.getRootView();
+            ViewGroup backdropRoot = rootView instanceof ViewGroup
+                ? (ViewGroup) rootView
+                : parent;
 
-            if (parent != null) {
-                if (state.backdrop == null || state.parent.get() != parent) {
+            if (backdropRoot != null) {
+                if (state.backdrop == null || state.parent.get() != backdropRoot) {
                     if (state.backdrop != null
                         && GLASS_BACKDROPS.get(miniPlayerView) == state.backdrop) {
                         GLASS_BACKDROPS.remove(miniPlayerView);
@@ -1315,7 +1328,7 @@ public final class InlineLyricsExtension {
 
                     state.backdrop = new GlassBackdropDrawable(
                         miniPlayerView,
-                        parent,
+                        backdropRoot,
                         miniPlayerView,
                         tint,
                         glassBlurRadiusDp,
@@ -1326,10 +1339,12 @@ public final class InlineLyricsExtension {
                     // not a bright bordered card.
                     state.backdrop.setBorderAlpha(58);
                     state.backdrop.setSheenAlpha(24);
-                    state.parent = new WeakReference<>(parent);
+                    state.backdrop.setFallbackDrawable(artworkDrawable);
+                    state.parent = new WeakReference<>(backdropRoot);
                     GLASS_BACKDROPS.put(miniPlayerView, state.backdrop);
                 } else {
                     state.backdrop.setTintColor(tint);
+                    state.backdrop.setFallbackDrawable(artworkDrawable);
                     state.backdrop.setBlurRadiusDp(glassBlurRadiusDp);
                     state.backdrop.setOpacityPercent(glassOpacityPercent);
                     state.backdrop.setCornerRadiusPx(cornerRadius);
@@ -1374,7 +1389,7 @@ public final class InlineLyricsExtension {
             View miniPlayerView = activeMiniPlayerView.get();
             if (miniPlayerView == null) {
                 try {
-                    Object candidate = readField(controller, "k");
+                    Object candidate = readField(controller, "j");
                     if (candidate instanceof View) miniPlayerView = (View) candidate;
                 } catch (Exception error) {
                     Log.w(TAG, "Could not resolve Mini Player view during detach", error);
@@ -1420,7 +1435,7 @@ public final class InlineLyricsExtension {
         if (albumController == null) {
             Object controller = activeMiniPlayerController.get();
             if (controller == null) return null;
-            albumController = readField(controller, "m");
+            albumController = readField(controller, "l");
         }
         Object albumSwitcher = readField(albumController, "a");
         Object currentView = invoke(albumSwitcher, "getCurrentView", new Class<?>[]{});
@@ -1695,7 +1710,7 @@ public final class InlineLyricsExtension {
                 hideText(textView);
                 return;
             }
-            Object lyricsController = readField(fullPlayer, "s");
+            Object lyricsController = readField(fullPlayer, "r");
             Object positionHelper = readField(lyricsController, "p");
             Object timingModel = readField(positionHelper, "b");
             int lineIndex = ((Number) invoke(
@@ -1928,7 +1943,7 @@ public final class InlineLyricsExtension {
         Object controller = activeFullPlayerController.get();
         if (controller == null) return false;
         try {
-            Object lyricsController = readField(controller, "s");
+            Object lyricsController = readField(controller, "r");
             Object nativeView = readField(lyricsController, "g");
             if (!(nativeView instanceof View)) return false;
             View view = (View) nativeView;
@@ -2005,7 +2020,7 @@ public final class InlineLyricsExtension {
         }
 
         try {
-            Object lyricsController = readField(fullPlayer, "s");
+            Object lyricsController = readField(fullPlayer, "r");
             Object candidate = readField(lyricsController, "g");
             if (candidate instanceof View) {
                 lyricsPanelNativeView = (View) candidate;
@@ -2279,7 +2294,7 @@ public final class InlineLyricsExtension {
             }
 
             long positionMs = readPlayerPositionMs();
-            Object lyricsController = readField(fullPlayer, "s");
+            Object lyricsController = readField(fullPlayer, "r");
             Object positionHelper = readField(lyricsController, "p");
             Object timingModel = readField(positionHelper, "b");
             int activeModelIndex = ((Number) invoke(
@@ -2417,7 +2432,7 @@ public final class InlineLyricsExtension {
     }
 
     /**
-     * Uses Samsung Music 16.2.46.0's exact FullPlayer transport controller:
+     * Uses Samsung Music 16.2.47.3's exact FullPlayer transport controller:
      * FullPlayer.k.g is com.google.android.material.chip.f and seek(long)
      * delegates to player.source.v.h(int). This is the same entry point Samsung
      * uses for transport-level seeking; it does not touch the hidden native SeekBar.
@@ -2532,7 +2547,7 @@ public final class InlineLyricsExtension {
                 new Class<?>[] { int.class }, adapterPosition
             );
             if (holder != null) {
-                // DEX inspection of Samsung Music 16.2.46.0 shows that its native
+                // DEX inspection of Samsung Music 16.2.47.3 shows that its native
                 // lyrics adapter installs the row OnClickListener on ViewHolder.v
                 // (the lyric TextView), not reliably on ViewHolder.itemView.
                 View lyricText = null;
@@ -2669,6 +2684,7 @@ public final class InlineLyricsExtension {
             prefs.getInt("glass_opacity", 32)));
         miniPlayerCornerRadiusDp = Math.max(0, Math.min(28,
             prefs.getInt("glass_corner_radius", 18)));
+        miniPlayerGlassEnabled = prefs.getBoolean("mini_player_glass_enabled", true);
         AuroraMeshDrawable.setGlobalMotionEnabled(
             prefs.getBoolean("aurora_motion_enabled", false)
         );
@@ -2765,6 +2781,7 @@ public final class InlineLyricsExtension {
         int savedCornerRadius = Math.max(0, Math.min(28,
             stored.getInt("glass_corner_radius", 18)));
         boolean savedAuroraMotion = stored.getBoolean("aurora_motion_enabled", false);
+        boolean savedGlassEnabled = stored.getBoolean("mini_player_glass_enabled", true);
 
         LinearLayout content = new LinearLayout(context);
         content.setOrientation(LinearLayout.VERTICAL);
@@ -2791,13 +2808,46 @@ public final class InlineLyricsExtension {
 
         GlassPreviewView preview = new GlassPreviewView(context);
         preview.setContentDescription("Live Mini Player appearance preview");
-        preview.setSettings(savedBlur, savedOpacity, savedCornerRadius);
+        preview.setSettings(savedBlur, savedOpacity, savedCornerRadius, savedGlassEnabled);
         LinearLayout.LayoutParams previewParams = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, dp(context, 138)
         );
         previewParams.topMargin = dp(context, 16);
-        previewParams.bottomMargin = dp(context, 18);
+        previewParams.bottomMargin = dp(context, 12);
         content.addView(preview, previewParams);
+
+        LinearLayout glassRow = new LinearLayout(context);
+        glassRow.setOrientation(LinearLayout.HORIZONTAL);
+        glassRow.setGravity(Gravity.CENTER_VERTICAL);
+        glassRow.setPadding(0, dp(context, 2), 0, dp(context, 4));
+
+        TextView glassLabel = new TextView(context);
+        glassLabel.setText("Mini Player liquid glass");
+        glassLabel.setTextSize(14);
+        glassLabel.setGravity(Gravity.CENTER_VERTICAL);
+        glassRow.addView(glassLabel, new LinearLayout.LayoutParams(
+            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
+        ));
+
+        Switch glassToggle = new Switch(context);
+        glassToggle.setChecked(savedGlassEnabled);
+        glassToggle.setContentDescription("Enable Mini Player liquid glass");
+        glassRow.addView(glassToggle, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ));
+        content.addView(glassRow, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ));
+
+        TextView glassDescription = new TextView(context);
+        glassDescription.setText("Turn off to restore Samsung Music's original Mini Player surface. Blur and tint settings stay saved for when it is on.");
+        glassDescription.setTextSize(11);
+        glassDescription.setAlpha(0.68f);
+        LinearLayout.LayoutParams glassDescriptionParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        glassDescriptionParams.bottomMargin = dp(context, 10);
+        content.addView(glassDescription, glassDescriptionParams);
 
         TextView blurLabel = new TextView(context);
         blurLabel.setText("Backdrop blur  •  " + savedBlur + " dp");
@@ -2884,13 +2934,20 @@ public final class InlineLyricsExtension {
         content.addView(motionDescription, motionDescriptionParams);
 
         Runnable refreshPreview = () -> {
+            boolean glassOn = glassToggle.isChecked();
             blurLabel.setText("Backdrop blur  •  " + blur.getProgress() + " dp");
             opacityLabel.setText("Glass tint  •  " + opacity.getProgress() + "%");
             cornerRadiusLabel.setText(
                 "Mini Player corner radius  •  " + cornerRadius.getProgress() + " dp"
             );
+            blur.setEnabled(glassOn);
+            opacity.setEnabled(glassOn);
+            cornerRadius.setEnabled(glassOn);
+            blur.setAlpha(glassOn ? 1.0f : 0.45f);
+            opacity.setAlpha(glassOn ? 1.0f : 0.45f);
+            cornerRadius.setAlpha(glassOn ? 1.0f : 0.45f);
             preview.setSettings(
-                blur.getProgress(), opacity.getProgress(), cornerRadius.getProgress()
+                blur.getProgress(), opacity.getProgress(), cornerRadius.getProgress(), glassOn
             );
         };
         SeekBar.OnSeekBarChangeListener sliderListener = new SeekBar.OnSeekBarChangeListener() {
@@ -2903,25 +2960,33 @@ public final class InlineLyricsExtension {
         blur.setOnSeekBarChangeListener(sliderListener);
         opacity.setOnSeekBarChangeListener(sliderListener);
         cornerRadius.setOnSeekBarChangeListener(sliderListener);
+        glassToggle.setOnCheckedChangeListener((buttonView, isChecked) -> refreshPreview.run());
         refreshPreview.run();
 
         AlertDialog dialog = new AlertDialog.Builder(context)
             .setView(content)
             .setNegativeButton("Cancel", (d, which) ->
-                updateGlassSettings(savedBlur, savedOpacity, savedCornerRadius, savedAuroraMotion))
+                updateGlassSettings(
+                    savedBlur, savedOpacity, savedCornerRadius,
+                    savedAuroraMotion, savedGlassEnabled
+                ))
             .setNeutralButton("Reset", null)
             .setPositiveButton("Save", (d, which) -> {
                 int newBlur = blur.getProgress();
                 int newOpacity = opacity.getProgress();
                 int newCornerRadius = cornerRadius.getProgress();
                 boolean newAuroraMotion = motionToggle.isChecked();
+                boolean newGlassEnabled = glassToggle.isChecked();
                 stored.edit()
                     .putInt("glass_blur_radius", newBlur)
                     .putInt("glass_opacity", newOpacity)
                     .putInt("glass_corner_radius", newCornerRadius)
                     .putBoolean("aurora_motion_enabled", newAuroraMotion)
+                    .putBoolean("mini_player_glass_enabled", newGlassEnabled)
                     .apply();
-                updateGlassSettings(newBlur, newOpacity, newCornerRadius, newAuroraMotion);
+                updateGlassSettings(
+                    newBlur, newOpacity, newCornerRadius, newAuroraMotion, newGlassEnabled
+                );
             })
             .create();
         dialog.setOnShowListener(ignored -> {
@@ -2932,6 +2997,7 @@ public final class InlineLyricsExtension {
                     opacity.setProgress(32);
                     cornerRadius.setProgress(18);
                     motionToggle.setChecked(false);
+                    glassToggle.setChecked(true);
                 });
             }
         });
@@ -2940,7 +3006,10 @@ public final class InlineLyricsExtension {
 
     /** Called by the Happy Man Patches settings page when the user confirms the sliders. */
     public static void updateGlassSettings(int blurRadiusDp, int opacityPercent) {
-        updateGlassSettings(blurRadiusDp, opacityPercent, miniPlayerCornerRadiusDp);
+        updateGlassSettings(
+            blurRadiusDp, opacityPercent, miniPlayerCornerRadiusDp,
+            AuroraMeshDrawable.isGlobalMotionEnabled(), miniPlayerGlassEnabled
+        );
     }
 
     /** Updates glass appearance while keeping the corner radius specific to the Mini Player. */
@@ -2949,7 +3018,7 @@ public final class InlineLyricsExtension {
     ) {
         updateGlassSettings(
             blurRadiusDp, opacityPercent, cornerRadiusDp,
-            AuroraMeshDrawable.isGlobalMotionEnabled()
+            AuroraMeshDrawable.isGlobalMotionEnabled(), miniPlayerGlassEnabled
         );
     }
 
@@ -2957,9 +3026,21 @@ public final class InlineLyricsExtension {
     public static void updateGlassSettings(
         int blurRadiusDp, int opacityPercent, int cornerRadiusDp, boolean auroraMotionEnabled
     ) {
+        updateGlassSettings(
+            blurRadiusDp, opacityPercent, cornerRadiusDp,
+            auroraMotionEnabled, miniPlayerGlassEnabled
+        );
+    }
+
+    /** Updates the glass finish and the Mini Player glass on/off switch. */
+    public static void updateGlassSettings(
+        int blurRadiusDp, int opacityPercent, int cornerRadiusDp,
+        boolean auroraMotionEnabled, boolean glassEnabled
+    ) {
         glassBlurRadiusDp = Math.max(0, Math.min(40, blurRadiusDp));
         glassOpacityPercent = Math.max(0, Math.min(90, opacityPercent));
         miniPlayerCornerRadiusDp = Math.max(0, Math.min(28, cornerRadiusDp));
+        miniPlayerGlassEnabled = glassEnabled;
         AuroraMeshDrawable.setGlobalMotionEnabled(auroraMotionEnabled);
 
         synchronized (GLASS_BACKDROPS) {
@@ -2981,7 +3062,10 @@ public final class InlineLyricsExtension {
         }
         if (activeRoot != null) activeRoot.invalidate();
         View mini = activeMiniPlayerView.get();
-        if (mini != null) applyMiniPlayerGlass(mini);
+        if (mini != null) {
+            if (miniPlayerGlassEnabled) applyMiniPlayerGlass(mini);
+            else restoreMiniPlayerGlass(mini);
+        }
     }
 
     private static void hideText(TextView textView) {
@@ -3153,7 +3237,7 @@ public final class InlineLyricsExtension {
     }
 
     /**
-     * Mirrors Samsung Music 16.2.46.0's exact player-position repository chain:
+     * Mirrors Samsung Music 16.2.47.3's exact player-position repository chain:
      * service.v3.a singleton field a -> its player.x field b -> player.x.a
      * (player.k) -> player.k.b (player.source.v) -> source.position().
      */

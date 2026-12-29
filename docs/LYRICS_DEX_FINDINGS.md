@@ -1,6 +1,6 @@
-# Samsung Music 16.2.46.0 — Lyrics V3 and album-art tap findings
+# Samsung Music 16.2.47.3 — Lyrics V3 and album-art tap findings
 
-These findings are version-specific and were inspected against the supplied Samsung Music 16.2.46.0 APK. Do not assume that obfuscated names remain stable in another release.
+These findings are version-specific and were inspected against the supplied Samsung Music 16.2.47.3 APK. Do not assume that obfuscated names remain stable in another release.
 
 ## Full Player and Lyrics V3
 

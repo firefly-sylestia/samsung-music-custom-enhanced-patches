@@ -6,7 +6,7 @@ This is a third-party project maintained separately from Samsung and the Morphe 
 
 **Target app:** Samsung Music  
 **Android package:** `com.sec.android.app.music`  
-**Verified version:** `16.2.46.0` (`1624600200`)
+**Verified version:** `16.2.47.3` (`1624703200`)
 
 <a href="https://morphe.software/add-source?github=happymanv-1/samsung-music-custom-patches">
   <img src=".github/assets/add-to-morphe.svg" alt="Add this patch source to Morphe" height="48">
@@ -46,7 +46,7 @@ Set a custom title for the Samsung Music Library toolbar from the **Happy Man** 
 
 ### 5. Non-One UI Compatibility
 
-Adds compatibility shims and fallbacks for Samsung Music **16.2.46.0** on non-One UI Android ROMs. Enable this patch alongside whichever visual patches you use when running Samsung Music on a non-One UI device or ROM. It is a separate switch and can be turned off at any time.
+Adds compatibility shims and fallbacks for Samsung Music **16.2.47.3** on non-One UI Android ROMs. Enable this patch alongside whichever visual patches you use when running Samsung Music on a non-One UI device or ROM. It is a separate switch and can be turned off at any time.
 
 Samsung One UI users can leave this patch disabled; it is intended for devices that do not provide Samsung's One UI framework additions.
 
@@ -63,7 +63,7 @@ When you add the GitHub repository as a remote source, Morphe Manager can retrie
 
 ## Compatibility
 
-- Verified against Samsung Music **16.2.46.0** (`1624600200`).
+- Verified against Samsung Music **16.2.47.3** (`1624703200`).
 - Other Samsung Music versions have not been declared compatible unless a future release says so.
 - Non-One UI support is provided by the separate **Non-One UI Compatibility** patch. Enable it manually in Morphe Manager only when needed. It has not yet been validated on every non-Samsung ROM/device; reports from different Android vendors and versions are welcome.
 - Use a compatible Samsung Music APK in Morphe Manager and review the patch choices before applying them.
@@ -75,7 +75,7 @@ When you add the GitHub repository as a remote source, Morphe Manager can retrie
 
 | # | App | Patches | Version | Package |
 |---|---|---|---|---|
-| 1 | [**Samsung Music**](PATCHES.md#samsung-music-comsecandroidappmusic) | 5 | `16.2.46.0` | [`com.sec.android.app.music`](https://play.google.com/store/apps/details?id=com.sec.android.app.music) |
+| 1 | [**Samsung Music**](PATCHES.md#samsung-music-comsecandroidappmusic) | 5 | `16.2.47.3` | [`com.sec.android.app.music`](https://play.google.com/store/apps/details?id=com.sec.android.app.music) |
 <!-- PATCHES_END -->
 
 ## Support and trust

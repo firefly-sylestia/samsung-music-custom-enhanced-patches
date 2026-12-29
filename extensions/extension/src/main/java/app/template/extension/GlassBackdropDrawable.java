@@ -18,8 +18,6 @@ import android.view.TextureView;
 import android.view.View;
 import android.view.ViewGroup;
 
-import java.util.Arrays;
-
 /**
  * A small frosted-glass background that records and blurs the views behind its target.
  *
@@ -44,6 +42,7 @@ public final class GlassBackdropDrawable extends Drawable {
     private final int[] sourceLocation = new int[2];
 
     private int tintColor;
+    private Drawable fallbackDrawable;
     private int opacityPercent;
     private int blurRadiusDp;
     private int borderAlpha = 108;
@@ -91,6 +90,15 @@ public final class GlassBackdropDrawable extends Drawable {
     public void setTintColor(int color) {
         if (tintColor == color) return;
         tintColor = color;
+        invalidateSelf();
+        target.invalidate();
+    }
+
+    /** Artwork used as a blurred glass source when no screen content sits behind the target. */
+    public void setFallbackDrawable(Drawable drawable) {
+        if (fallbackDrawable == drawable) return;
+        fallbackDrawable = drawable;
+        failedRecording = false;
         invalidateSelf();
         target.invalidate();
     }
@@ -191,6 +199,7 @@ public final class GlassBackdropDrawable extends Drawable {
             backdropNode.setPosition(0, 0, width, height);
             RecordingCanvas recording = backdropNode.beginRecording(width, height);
             recordingDepth++;
+            boolean drewContent;
             try {
                 int rootSave = recording.save();
                 recording.translate(
@@ -198,46 +207,26 @@ public final class GlassBackdropDrawable extends Drawable {
                     sourceLocation[1] - targetLocation[1] - sourceRoot.getScrollY()
                 );
 
-                Drawable rootBackground = sourceRoot.getBackground();
-                if (rootBackground != null) {
-                    Rect previous = new Rect(rootBackground.getBounds());
-                    rootBackground.setBounds(0, 0, sourceRoot.getWidth(), sourceRoot.getHeight());
-                    rootBackground.draw(recording);
-                    rootBackground.setBounds(previous);
-                }
-
-                if (sourceRoot.getClipToPadding()) {
-                    recording.clipRect(
-                        sourceRoot.getPaddingLeft(),
-                        sourceRoot.getPaddingTop(),
-                        sourceRoot.getWidth() - sourceRoot.getPaddingRight(),
-                        sourceRoot.getHeight() - sourceRoot.getPaddingBottom()
-                    );
-                }
-
-                for (int i = 0; i < sourceRoot.getChildCount(); i++) {
-                    View child = sourceRoot.getChildAt(i);
-                    if (child == excludedView || child.getVisibility() != View.VISIBLE
-                        || child.getAlpha() <= 0.0f || isSurfaceOrContainsSurface(child)) {
-                        continue;
-                    }
-
-                    int childSave = recording.save();
-                    recording.translate(child.getLeft(), child.getTop());
-                    recording.concat(child.getMatrix());
-                    if (sourceRoot.getClipChildren()) {
-                        recording.clipRect(0, 0, child.getWidth(), child.getHeight());
-                    }
-                    recording.translate(-child.getScrollX(), -child.getScrollY());
-                    child.draw(recording);
-                    recording.restoreToCount(childSave);
-                }
+                // Draw only the content that sits behind the target. Walk from the
+                // source root down the ancestor chain of the excluded view, so a
+                // floating Mini Player hosted in a small wrapper can still capture
+                // the screen content behind that wrapper.
+                View pathChild = directChildContaining(sourceRoot, excludedView);
+                drewContent = drawBehind(recording, sourceRoot, pathChild);
                 recording.restoreToCount(rootSave);
+                if (!drewContent && fallbackDrawable != null) {
+                    Rect previous = new Rect(fallbackDrawable.getBounds());
+                    fallbackDrawable.setBounds(0, 0, width, height);
+                    fallbackDrawable.draw(recording);
+                    fallbackDrawable.setBounds(previous);
+                    drewContent = true;
+                }
             } finally {
                 recordingDepth--;
                 backdropNode.endRecording();
             }
 
+            if (!drewContent) return false;
             canvas.drawRenderNode(backdropNode);
             return true;
         } catch (RuntimeException error) {
@@ -245,6 +234,81 @@ public final class GlassBackdropDrawable extends Drawable {
             android.util.Log.w("HappyManGlass", "Backdrop recording failed; using tint fallback", error);
             return false;
         }
+    }
+
+    /**
+     * Draws the background and children that sit behind {childOnPath} in
+     * {container}. Children after that path are in front of the target and are
+     * intentionally omitted. The path child itself is only entered to capture
+     * the content behind the target inside it; the excluded view is never drawn.
+     */
+    private boolean drawBehind(RecordingCanvas recording, ViewGroup container, View childOnPath) {
+        boolean drew = false;
+
+        Drawable background = container.getBackground();
+        if (background != null) {
+            Rect previous = new Rect(background.getBounds());
+            background.setBounds(0, 0, container.getWidth(), container.getHeight());
+            background.draw(recording);
+            background.setBounds(previous);
+            drew = true;
+        }
+
+        if (container.getClipToPadding()) {
+            recording.clipRect(
+                container.getPaddingLeft(),
+                container.getPaddingTop(),
+                container.getWidth() - container.getPaddingRight(),
+                container.getHeight() - container.getPaddingBottom()
+            );
+        }
+
+        int pathIndex = childOnPath == null ? -1 : container.indexOfChild(childOnPath);
+        int behindCount = pathIndex >= 0 ? pathIndex : container.getChildCount();
+        for (int i = 0; i < behindCount; i++) {
+            View child = container.getChildAt(i);
+            if (child == excludedView || child.getVisibility() != View.VISIBLE
+                || child.getAlpha() <= 0.0f || isSurfaceOrContainsSurface(child)) {
+                continue;
+            }
+
+            int childSave = saveChildTransform(recording, container, child);
+            child.draw(recording);
+            recording.restoreToCount(childSave);
+            drew = true;
+        }
+
+        if (pathIndex >= 0 && childOnPath != excludedView && childOnPath instanceof ViewGroup) {
+            int pathSave = saveChildTransform(recording, container, childOnPath);
+            ViewGroup pathGroup = (ViewGroup) childOnPath;
+            View nextChild = directChildContaining(pathGroup, excludedView);
+            drew |= drawBehind(recording, pathGroup, nextChild);
+            recording.restoreToCount(pathSave);
+        }
+
+        return drew;
+    }
+
+    private static int saveChildTransform(RecordingCanvas recording, ViewGroup parent, View child) {
+        int save = recording.save();
+        recording.translate(child.getLeft(), child.getTop());
+        recording.concat(child.getMatrix());
+        if (parent.getClipChildren()) {
+            recording.clipRect(0, 0, child.getWidth(), child.getHeight());
+        }
+        recording.translate(-child.getScrollX(), -child.getScrollY());
+        return save;
+    }
+
+    private static View directChildContaining(ViewGroup ancestor, View descendant) {
+        if (ancestor == null || descendant == null || ancestor == descendant) return null;
+        View current = descendant;
+        while (current != null) {
+            if (current.getParent() == ancestor) return current;
+            if (!(current.getParent() instanceof View)) return null;
+            current = (View) current.getParent();
+        }
+        return null;
     }
 
     private static boolean isSurfaceOrContainsSurface(View view) {

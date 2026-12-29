@@ -30,26 +30,6 @@ val customLibraryHeaderPatch = patch(
             "invoke-static { p0 }, $LIBRARY_HEADER_EXTENSION->onMyMusicSetup(Ljava/lang/Object;)V"
         )
 
-        MyMusicFragmentResumeFingerprint.method.addInstructions(
-            0,
-            "invoke-static { p0 }, $LIBRARY_HEADER_EXTENSION->onMyMusicResume(Ljava/lang/Object;)V"
-        )
-
-        MyMusicFragmentPauseFingerprint.method.addInstructions(
-            0,
-            "invoke-static { p0 }, $LIBRARY_HEADER_EXTENSION->onMyMusicPause(Ljava/lang/Object;)V"
-        )
-
-        MusicFragmentMenuVisibilityFingerprint.method.addInstructions(
-            0,
-            "invoke-static { p0, p1 }, $LIBRARY_HEADER_EXTENSION->onMyMusicVisibilityChanged(Ljava/lang/Object;Z)V"
-        )
-
-        MusicFragmentUserVisibleHintFingerprint.method.addInstructions(
-            0,
-            "invoke-static { p0, p1 }, $LIBRARY_HEADER_EXTENSION->onMyMusicVisibilityChanged(Ljava/lang/Object;Z)V"
-        )
-
         MusicSettingsOnViewCreatedFingerprint.method.addInstructions(
             0,
             "invoke-static { p0, p1 }, $LIBRARY_HEADER_EXTENSION->installSettingsEntry(Ljava/lang/Object;Landroid/view/View;)V"

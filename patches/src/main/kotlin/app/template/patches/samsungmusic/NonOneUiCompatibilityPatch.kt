@@ -19,7 +19,7 @@ import org.w3c.dom.Element
 private const val SAMSUNG_MUSIC_COMPATIBILITY_EXTENSION = "extensions/samsungmusic.mpe"
 
 /**
- * Samsung Music 16.2.46.0 declares only com.samsung.device as a required
+ * Samsung Music 16.2.47.3 declares only com.samsung.device as a required
  * Samsung-provided Java library. Make that dependency optional; leave every
  * other manifest declaration unchanged.
  */
@@ -37,7 +37,7 @@ private val samsungDeviceLibraryManifestPatch = resourcePatch {
             }
             if (matched != 1) {
                 throw PatchException(
-                    "Expected exactly one com.samsung.device uses-library in Samsung Music 16.2.46.0; found $matched"
+                    "Expected exactly one com.samsung.device uses-library in Samsung Music 16.2.47.3; found $matched"
                 )
             }
         }
@@ -49,7 +49,7 @@ private const val APP_WIDGET_CONFIGURE_ACTIVITY =
     "com.samsung.android.app.music.ui.appwidget.AppWidgetSettingActivity"
 
 /**
- * Samsung Music 16.2.46.0's widget configure screen is built around Samsung's
+ * Samsung Music 16.2.47.3's widget configure screen is built around Samsung's
  * One UI widget flow. Some third-party AppWidgetHost launchers cancel placement
  * when they invoke that Activity, even though its confirmation callback returns
  * RESULT_OK with the appWidgetId.
@@ -154,7 +154,7 @@ private val widgetConfigurationBypassPatch = resourcePatch {
 
 /**
  * Redirects the exact One UI additions found in Android framework references
- * in Samsung Music 16.2.46.0 through a cached reflection bridge.
+ * in Samsung Music 16.2.47.3 through a cached reflection bridge.
  */
 private val oneUiMemberBridgePatch = bytecodePatch(
     description = "Provides fallbacks for One UI framework members unavailable on other ROMs."
@@ -167,12 +167,12 @@ private val oneUiMemberBridgePatch = bytecodePatch(
             "Lorg/ungoogled/samsungmusic/Sem;"
         )
         java.util.logging.Logger.getLogger("SamsungMusicCompatibility")
-            .info("Samsung Music 16.2.46.0 One UI references: $calls method calls, $fields field accesses")
+            .info("Samsung Music 16.2.47.3 One UI references: $calls method calls, $fields field accesses")
 
-        // Independently measured from the supplied 16.2.46.0 classes.dex and classes2.dex.
+        // Independently measured from the supplied 16.2.47.3 classes.dex and classes2.dex.
         if (calls != 72 || fields != 7) {
             throw PatchException(
-                "Unexpected One UI reference count for 16.2.46.0: methods=$calls (expected 72), fields=$fields (expected 7)"
+                "Unexpected One UI reference count for 16.2.47.3: methods=$calls (expected 72), fields=$fields (expected 7)"
             )
         }
     }
@@ -191,12 +191,12 @@ private val localizedNaturalCollationPatch = bytecodePatch(
             }
         }
         java.util.logging.Logger.getLogger("SamsungMusicCompatibility")
-            .info("Samsung Music 16.2.46.0 SQLite collation literals: $rewritten")
+            .info("Samsung Music 16.2.47.3 SQLite collation literals: $rewritten")
 
         // The helper counts both const-string instructions and static String field values.
         if (rewritten != 119) {
             throw PatchException(
-                "Unexpected LOCALIZED_NATURAL rewrite count for 16.2.46.0: $rewritten (expected 119)"
+                "Unexpected LOCALIZED_NATURAL rewrite count for 16.2.47.3: $rewritten (expected 119)"
             )
         }
     }
@@ -243,7 +243,7 @@ private val soundEffectsQueriesManifestPatch = resourcePatch {
 }
 
 /**
- * Samsung Music 16.2.46.0's SoundAlive launch path checks its cached Boolean
+ * Samsung Music 16.2.47.3's SoundAlive launch path checks its cached Boolean
  * immediately after the first android.util.Log.i call in this method. When
  * SoundAlive is absent, continue only if the device exposes Android's standard
  * audio-effect control panel.
@@ -265,19 +265,19 @@ private val soundEffectsFallbackPatch = bytecodePatch(
                         method.definingClass == "Landroid/util/Log;" && method.name == "i"
                     } == true
             }
-            if (logIndex < 0) throw PatchException("16.2.46.0 SoundAlive Log.i branch was not found")
+            if (logIndex < 0) throw PatchException("16.2.47.3 SoundAlive Log.i branch was not found")
 
             val branchIndex = logIndex + 1
             val branch = instructions.getOrNull(branchIndex)
             if (branch?.opcode != Opcode.IF_EQZ || branch !is OneRegisterInstruction) {
-                throw PatchException("16.2.46.0 SoundAlive availability branch is not the expected IF_EQZ")
+                throw PatchException("16.2.47.3 SoundAlive availability branch is not the expected IF_EQZ")
             }
 
             val flagRegister = branch.registerA
             // The target DEX reads Boolean.booleanValue() into v1 immediately before this branch.
             if (flagRegister != 1) {
                 throw PatchException(
-                    "Unexpected 16.2.46.0 SoundAlive availability register v$flagRegister (expected v1)"
+                    "Unexpected 16.2.47.3 SoundAlive availability register v$flagRegister (expected v1)"
                 )
             }
 
@@ -304,9 +304,9 @@ private val mediaBrowserSystemCallerPatch = bytecodePatch(
     execute {
         MediaBrowserCallerFingerprint.method.apply {
             val implementation = implementation
-                ?: throw PatchException("16.2.46.0 MediaBrowser caller check has no implementation")
+                ?: throw PatchException("16.2.47.3 MediaBrowser caller check has no implementation")
             if (implementation.registerCount - 2 < 1) {
-                throw PatchException("16.2.46.0 MediaBrowser caller check has no free local register")
+                throw PatchException("16.2.47.3 MediaBrowser caller check has no free local register")
             }
 
             addInstructionsWithLabels(
@@ -337,7 +337,7 @@ private val mediaBrowserSystemCallerPatch = bytecodePatch(
 @Suppress("unused")
 val nonOneUiCompatibilityPatch = patch(
     name = "Non-One UI Compatibility",
-    description = "Adds Samsung framework fallbacks for Samsung Music 16.2.46.0 on non-One UI ROMs.",
+    description = "Adds Samsung framework fallbacks for Samsung Music 16.2.47.3 on non-One UI ROMs.",
     default = false
 ) {
     compatibleWith(SAMSUNG_MUSIC)
