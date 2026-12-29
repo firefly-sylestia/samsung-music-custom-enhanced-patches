@@ -1155,21 +1155,9 @@ public final class InlineLyricsExtension {
             Color.argb(72, 0, 0, 0)
         );
 
-        // The real backdrop is recorded from the parent and clipped to this rounded card.
-        GlassBackdropDrawable lyricGlass = new GlassBackdropDrawable(
-            textView,
-            overlayHost,
-            overlay,
-            activeGlassColor,
-            Math.min(glassBlurRadiusDp, 12),
-            Math.min(glassOpacityPercent, 24),
-            dp(context, 26)
-        );
-        lyricGlass.setBorderAlpha(48);
-        lyricGlass.setSheenAlpha(22);
-        GLASS_BACKDROPS.put(textView, lyricGlass);
-        textView.setBackground(lyricGlass);
-        textView.setElevation(dp(context, 4));
+        // Keep the lyric preview directly on the player surface with no pill or border.
+        textView.setBackground(null);
+        textView.setElevation(0);
 
         FrameLayout.LayoutParams textParams = new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
@@ -1492,15 +1480,7 @@ public final class InlineLyricsExtension {
         ImageView artwork = findLargestArtworkView(root, new long[] { 0L });
         int sampledColor = artwork == null ? FALLBACK_GLASS_COLOR : sampleViewColor(artwork);
         activeGlassColor = sampledColor;
-        TextView textView = activeText;
-        if (textView != null) {
-            GlassBackdropDrawable backdrop = GLASS_BACKDROPS.get(textView);
-            if (backdrop != null) {
-                backdrop.setTintColor(sampledColor);
-            } else {
-                textView.setBackground(createGlassBackground(sampledColor, root.getContext()));
-            }
-        }
+        // Lyric preview stays transparent; no glass pill or border is drawn.
 
         Log.i(TAG, "glass tint updated; source="
             + (artwork == null ? "fallback" : artwork.getClass().getName())
@@ -3055,8 +3035,8 @@ public final class InlineLyricsExtension {
                     ? Math.min(glassOpacityPercent, 24)
                     : glassOpacityPercent);
                 if (lyricCard) {
-                    drawable.setBorderAlpha(48);
-                    drawable.setSheenAlpha(22);
+                    drawable.setBorderAlpha(0);
+                    drawable.setSheenAlpha(0);
                 }
             }
         }

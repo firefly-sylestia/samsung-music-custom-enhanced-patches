@@ -232,6 +232,7 @@ public final class FullPlayerReplacementExtension {
         boolean windowBarsChanged;
         Runnable ticker;
         long lastUiRefreshUptimeMs;
+        long lastNativeTimeScanUptimeMs;
         long lastQueueCheckUptimeMs;
         boolean active = true;
         boolean refreshing;
@@ -1707,10 +1708,8 @@ public final class FullPlayerReplacementExtension {
         FrameLayout lyricsCard = new FrameLayout(context);
         lyricsCard.setClipChildren(false);
         lyricsCard.setClipToPadding(false);
-        lyricsCard.setBackground(liquidGlassBackground(
-            context, dp(context, 46), state.artworkAccentColor
-        ));
-        lyricsCard.setElevation(dp(context, 4));
+        lyricsCard.setBackground(null);
+        lyricsCard.setElevation(0);
         state.lyricsCard = lyricsCard;
 
         TextView lyricsText = new AnimatedLyricsTextView(context);
@@ -1747,12 +1746,8 @@ public final class FullPlayerReplacementExtension {
         ));
         badge.setGravity(Gravity.CENTER);
         badge.setPadding(dp(context, 11), dp(context, 2), dp(context, 11), dp(context, 2));
-        badge.setBackground(glassBackground(
-            Color.argb(190, 43, 58, 74),
-            Color.argb(92, 245, 250, 255),
-            dp(context, 18)
-        ));
-        badge.setElevation(dp(context, 5));
+        badge.setBackground(null);
+        badge.setElevation(0);
         FrameLayout.LayoutParams badgeParams = new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, dp(context, 23),
             Gravity.TOP | Gravity.CENTER_HORIZONTAL
@@ -1822,10 +1817,8 @@ public final class FullPlayerReplacementExtension {
         // Keep the outline for elevation, but never clip the primary circular control to it.
         dock.setClipToOutline(false);
         dock.setOutlineProvider(roundOutline(dp(context, 38)));
-        dock.setBackground(liquidGlassBackground(
-            context, dp(context, 38), state.artworkAccentColor
-        ));
-        dock.setElevation(dp(context, 8));
+        dock.setBackground(null);
+        dock.setElevation(0);
         state.transportDock = dock;
         LinearLayout transport = new LinearLayout(context);
         transport.setOrientation(LinearLayout.HORIZONTAL);
@@ -2139,11 +2132,6 @@ public final class FullPlayerReplacementExtension {
             disc.setStroke(dp(context, 1), Color.argb(120, 255, 255, 255));
             slot.setBackground(disc);
             slot.setElevation(dp(context, 6));
-            SoftCircleGlowView playGlow = new SoftCircleGlowView(context);
-            FrameLayout.LayoutParams glowParams = new FrameLayout.LayoutParams(
-                dp(context, 78), dp(context, 78), Gravity.CENTER
-            );
-            slot.addView(playGlow, glowParams);
         }
         LinearLayout.LayoutParams slotParams = primary
             ? new LinearLayout.LayoutParams(
@@ -3367,6 +3355,11 @@ public final class FullPlayerReplacementExtension {
 
     private static void updateTimeLabels(PlayerState state) {
         if (state == null || state.elapsedText == null || state.durationText == null) return;
+        long nowMs = SystemClock.uptimeMillis();
+        if (nowMs - state.lastNativeTimeScanUptimeMs >= 350L) {
+            state.lastNativeTimeScanUptimeMs = nowMs;
+            hideLateNativeTimeLabels(state);
+        }
         int durationMs = Math.max(0, state.durationMs);
         if (state.isUserSeeking || state.hasPendingSeek
             || SystemClock.uptimeMillis() < state.seekSyncHoldUntilUptimeMs) {
@@ -4187,6 +4180,36 @@ public final class FullPlayerReplacementExtension {
         return bottom;
     }
 
+    /** Re-hide native clock labels if Samsung makes them visible after setup. */
+    private static void hideLateNativeTimeLabels(PlayerState state) {
+        if (state == null) return;
+        View root = state.root.get();
+        if (root == null || state.surface == null) return;
+        ArrayList<TextView> candidates = new ArrayList<>();
+        collectAllTimeLabels(root, candidates);
+        for (TextView label : candidates) {
+            if (label == state.elapsedText || label == state.durationText) continue;
+            hideNative(state, label);
+        }
+    }
+
+    private static void collectAllTimeLabels(View view, ArrayList<TextView> output) {
+        if (view == null) return;
+        if (view instanceof TextView && view.getVisibility() == View.VISIBLE) {
+            TextView text = (TextView) view;
+            CharSequence value = text.getText();
+            if (value != null && TIME_LABEL.matcher(value).matches()) {
+                output.add(text);
+            }
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                collectAllTimeLabels(group.getChildAt(i), output);
+            }
+        }
+    }
+
     private static void findNativeTimeLabels(
         View root, SeekBar seek, ArrayList<WeakReference<TextView>> output
     ) {
@@ -4654,17 +4677,6 @@ public final class FullPlayerReplacementExtension {
         }
         if (state.ambientGlow != null) state.ambientGlow.setPalette(accent, muted);
         if (state.artworkGlow != null) state.artworkGlow.setColor(accent);
-        Context context = state.surface == null ? null : state.surface.getContext();
-        if (context != null && state.lyricsCard != null) {
-            state.lyricsCard.setBackground(liquidGlassBackground(
-                context, dp(context, 46), accent
-            ));
-        }
-        if (context != null && state.transportDock != null) {
-            state.transportDock.setBackground(liquidGlassBackground(
-                context, dp(context, 38), accent
-            ));
-        }
     }
 
     private static TextView makeTimeLabel(Context context, int gravity) {

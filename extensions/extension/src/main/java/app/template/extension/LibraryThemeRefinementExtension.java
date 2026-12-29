@@ -708,6 +708,8 @@ public final class LibraryThemeRefinementExtension {
             new ColorDrawable(Color.TRANSPARENT),
             mask
         );
+        // Keep the pressed feedback a small circle even when the action view is wider than tall.
+        ripple.setRadius(dp(action, 19));
         action.setBackground(ripple);
         ToolbarActionSurface next = new ToolbarActionSurface(
             action, originalBackground, originalForeground, ripple

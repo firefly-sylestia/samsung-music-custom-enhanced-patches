@@ -19,8 +19,8 @@ import java.util.WeakHashMap;
  * Minimal, reversible Full Player surface styling for Samsung Music 16.2.47.3.
  *
  * The extension does not move, resize, re-chain, recolour or replace any native
- * playback button. It draws one compact glass capsule behind the existing
- * transport buttons and gives the song title a medium typeface. Native click
+ * playback button. It gives the song title a medium typeface and leaves the
+ * transport row on the player surface without a decorative capsule. Native click
  * listeners, touch targets, playback callbacks and seek handling are untouched.
  */
 @SuppressWarnings({"unused", "WeakerAccess"})
@@ -195,6 +195,11 @@ public final class FullPlayerLayoutRefinementExtension {
      * lyrics, repeat details or secondary actions.
      */
     private static void applyTransportCapsule(PlayerState state, ViewGroup root) {
+        // Keep the transport row directly on the player surface with no pill or border.
+        restoreTransportSurface(state);
+    }
+
+    private static void applyTransportCapsuleLegacy(PlayerState state, ViewGroup root) {
         View[] buttons = new View[] {
             root.findViewById(SHUFFLE_ID),
             root.findViewById(PREVIOUS_ID),
