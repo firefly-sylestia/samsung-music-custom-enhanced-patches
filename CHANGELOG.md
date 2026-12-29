@@ -1,3 +1,10 @@
+## [1.0.2](https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/compare/v1.0.1...v1.0.2) (2026-12-29)
+
+### 🐛 Bug Fixes
+
+* resolve dialog lambda variable name clash in Theme picker ([05ddc84](https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/commit/05ddc84fedd141bc249c26dd6e91701ef8f77033))
+* restore Full Player on 16.2.47.3 and add native-appearance switches ([8ca105f](https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/commit/8ca105f1ff8086d43c9dac54f22dceac5bd36a17))
+
 ## [1.0.1](https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/compare/v1.0.0...v1.0.1) (2026-12-29)
 
 ### 🐛 Bug Fixes
