@@ -71,11 +71,11 @@ When you add the GitHub repository as a remote source, Morphe Manager can retrie
 ## Patch catalogue
 
 <!-- PATCHES_START -->
-> **[v1.0.2](https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/releases/tag/v1.0.2)**&nbsp;&nbsp;&middot;&nbsp;&nbsp;`main`&nbsp;&nbsp;&middot;&nbsp;&nbsp;**5 patches** across **1 app**&nbsp;&nbsp;&middot;&nbsp;&nbsp;[Full details](PATCHES.md)
+> **[v1.0.3](https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/releases/tag/v1.0.3)**&nbsp;&nbsp;&middot;&nbsp;&nbsp;`main`&nbsp;&nbsp;&middot;&nbsp;&nbsp;**5 patches** across **1 app**&nbsp;&nbsp;&middot;&nbsp;&nbsp;[Full details](PATCHES.md)
 
 | # | App | Patches | Version | Package |
 |---|---|---|---|---|
-| 1 | [**Samsung Music**](PATCHES.md#samsung-music-comsecandroidappmusic) | 5 | `16.2.47.3` | [`com.sec.android.app.music`](https://play.google.com/store/apps/details?id=com.sec.android.app.music) |
+| 1 | [**Samsung Music**](PATCHES.md#samsung-music-comsecandroidappmusic) | 5 | `16.2.46.0`, `16.2.47.3` | [`com.sec.android.app.music`](https://play.google.com/store/apps/details?id=com.sec.android.app.music) |
 <!-- PATCHES_END -->
 
 ## Support and trust

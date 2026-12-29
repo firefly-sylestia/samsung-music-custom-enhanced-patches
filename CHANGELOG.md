@@ -1,3 +1,9 @@
+## [1.0.3](https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/compare/v1.0.2...v1.0.3) (2026-12-29)
+
+### 🐛 Bug Fixes
+
+* support both Samsung Music versions and refine player surfaces ([11abd01](https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/commit/11abd01232055b2f443dde3ad290b607c1904a99))
+
 ## [1.0.2](https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/compare/v1.0.1...v1.0.2) (2026-12-29)
 
 ### 🐛 Bug Fixes
