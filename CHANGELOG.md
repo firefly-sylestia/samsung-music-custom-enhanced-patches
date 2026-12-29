@@ -1,3 +1,9 @@
+## [1.0.1](https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/compare/v1.0.0...v1.0.1) (2026-12-29)
+
+### 🐛 Bug Fixes
+
+* restore Happy Man settings entries on 16.2.47.3 ([ef30c16](https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/commit/ef30c166167c09c93e049b9135c961e6e8510c82))
+
 ## 1.0.0 (2026-12-29)
 
 ### ✨ New Features
