@@ -1,3 +1,9 @@
+## [1.0.4](https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/compare/v1.0.3...v1.0.4) (2026-12-29)
+
+### 🐛 Bug Fixes
+
+* layer latest Full Player above native views, expand lyrics, add solid Library background switch ([50732a5](https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/commit/50732a54fdee518eabfb6a4dc1059bce3d9350a3))
+
 ## [1.0.3](https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/compare/v1.0.2...v1.0.3) (2026-12-29)
 
 ### 🐛 Bug Fixes
