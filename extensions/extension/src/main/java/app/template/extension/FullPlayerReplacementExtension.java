@@ -1726,7 +1726,7 @@ public final class FullPlayerReplacementExtension {
         title.setTextAlignment(View.TEXT_ALIGNMENT_CENTER);
         title.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
         title.setTextColor(Color.WHITE);
-        title.setTextSize(20.0f);
+        title.setTextSize(18.5f);
         title.setTypeface(android.graphics.Typeface.create(
             "sans-serif-medium", android.graphics.Typeface.NORMAL
         ));
@@ -1734,9 +1734,9 @@ public final class FullPlayerReplacementExtension {
         title.setMaxLines(1);
         title.setEllipsize(android.text.TextUtils.TruncateAt.END);
         LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, dp(context, 30)
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(context, 26)
         );
-        titleParams.topMargin = dp(context, 10);
+        titleParams.topMargin = dp(context, 6);
         column.addView(title, titleParams);
         state.title = title;
 
@@ -1745,19 +1745,19 @@ public final class FullPlayerReplacementExtension {
         artist.setTextAlignment(View.TEXT_ALIGNMENT_CENTER);
         artist.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
         artist.setTextColor(Color.argb(194, 242, 245, 250));
-        artist.setTextSize(14.5f);
+        artist.setTextSize(14.0f);
         artist.setSingleLine(true);
         artist.setMaxLines(1);
         artist.setEllipsize(android.text.TextUtils.TruncateAt.END);
         LinearLayout.LayoutParams artistParams = new LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, dp(context, 23)
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(context, 20)
         );
-        artistParams.topMargin = dp(context, 2);
-        artistParams.bottomMargin = dp(context, 16);
+        artistParams.topMargin = 0;
+        artistParams.bottomMargin = dp(context, 8);
         column.addView(artist, artistParams);
         state.artist = artist;
 
-        // Frosted capsule with floating badge and three synchronized lines.
+        // Frosted capsule with four synchronized lines and no header label.
         FrameLayout lyricsCard = new FrameLayout(context);
         lyricsCard.setClipChildren(false);
         lyricsCard.setClipToPadding(false);
@@ -1770,10 +1770,10 @@ public final class FullPlayerReplacementExtension {
         lyricsText.setTextAlignment(View.TEXT_ALIGNMENT_CENTER);
         lyricsText.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
         lyricsText.setTextColor(Color.WHITE);
-        lyricsText.setTextSize(14.2f);
+        lyricsText.setTextSize(14.4f);
         lyricsText.setLineSpacing(dp(context, 3), 1.0f);
-        lyricsText.setMaxLines(3);
-        lyricsText.setMinLines(3);
+        lyricsText.setMaxLines(4);
+        lyricsText.setMinLines(4);
         lyricsText.setPadding(dp(context, 18), dp(context, 11),
             dp(context, 18), dp(context, 8));
         lyricsText.setClickable(true);
@@ -1790,25 +1790,9 @@ public final class FullPlayerReplacementExtension {
         ));
         state.lyricsText = lyricsText;
 
-        TextView badge = new TextView(context);
-        badge.setText("LYRICS");
-        badge.setTextColor(Color.WHITE);
-        badge.setTextSize(10.5f);
-        badge.setTypeface(android.graphics.Typeface.create(
-            "sans-serif-medium", android.graphics.Typeface.NORMAL
-        ));
-        badge.setGravity(Gravity.CENTER);
-        badge.setPadding(dp(context, 11), dp(context, 2), dp(context, 11), dp(context, 2));
-        badge.setBackground(null);
-        badge.setElevation(0);
-        FrameLayout.LayoutParams badgeParams = new FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT, dp(context, 23),
-            Gravity.TOP | Gravity.CENTER_HORIZONTAL
-        );
-        badgeParams.topMargin = -dp(context, 11);
-        lyricsCard.addView(badge, badgeParams);
+        // No label above the lyrics. The full card area shows synchronized lines.
         LinearLayout.LayoutParams lyricsParams = new LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, dp(context, 86)
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(context, 110)
         );
         lyricsParams.bottomMargin = dp(context, 12);
         column.addView(lyricsCard, lyricsParams);
@@ -2021,7 +2005,12 @@ public final class FullPlayerReplacementExtension {
         );
         float bodyLayerZ = findBodyLayerZ(stackHost, anchors, backgroundContainer);
         surface.setElevation(bodyLayerZ);
-        surface.setTranslationZ(0.0f);
+        // 16.2.47.3 adds full-page transition/elevation layers above the merged
+        // controls. A zero translationZ let those layers paint over the custom
+        // player, which looked like a blank Full Player. Keep the custom surface
+        // above every native sibling in this host on the new version only.
+        surface.setTranslationZ(SamsungMusicCompat.isLegacy()
+            ? 0.0f : dp(context, 80));
         Log.i("SMusicFP", "SURFACE_STACK_PLACEMENT host=" + describeView(stackHost)
             + " background=" + describeView(backgroundContainer)
             + " insertionIndex=" + insertionIndex
@@ -2055,6 +2044,12 @@ public final class FullPlayerReplacementExtension {
             + " childIndex=" + stackHost.indexOfChild(surface)
             + " surface=" + describeView(surface)
             + " lp=" + describeLayoutParams(surface));
+        if (!SamsungMusicCompat.isLegacy()
+            && stackHost.getParent() instanceof ViewGroup) {
+            // p.r may add another native full-page branch after controller_root in
+            // the scene host. Raise controller_root so that branch cannot cover us.
+            ((ViewGroup) stackHost.getParent()).bringChildToFront(stackHost);
+        }
         logDirectChildOrder("shared_chrome_parent_after_attach", stackHost);
         surface.post(() -> Log.i("SMusicFP", "SURFACE_POST_LAYOUT surface="
             + describeView(surface) + " lp=" + describeLayoutParams(surface)
@@ -3278,6 +3273,10 @@ public final class FullPlayerReplacementExtension {
                 || (state.expandedRootHeight > 0
                     && root.getHeight() < state.expandedRootHeight * 0.94f)
                 || isNativeAlbumTransitionDrifting(root));
+        // On 16.2.47.3 the transition branch can report drift while the Full
+        // Player is still open. Do not hide the custom surface then; otherwise
+        // the native transparent layers show as a blank screen.
+        if (!SamsungMusicCompat.isLegacy()) collapsing = false;
         boolean queueLayerActive = state.queueLayerActive;
         int wanted = queueLayerActive ? View.GONE
             : (expanded && !collapsing) ? View.VISIBLE : View.INVISIBLE;

@@ -2787,6 +2787,7 @@ public final class InlineLyricsExtension {
         boolean savedGlassEnabled = stored.getBoolean("mini_player_glass_enabled", true);
         boolean savedFullPlayerEnabled = stored.getBoolean("full_player_custom_enabled", true);
         boolean savedLibraryEnabled = stored.getBoolean("library_custom_enabled", true);
+        boolean savedSolidBackground = stored.getBoolean("library_solid_background_enabled", true);
 
         LinearLayout content = new LinearLayout(context);
         content.setOrientation(LinearLayout.VERTICAL);
@@ -2917,8 +2918,41 @@ public final class InlineLyricsExtension {
         LinearLayout.LayoutParams libraryDescriptionParams = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         );
-        libraryDescriptionParams.bottomMargin = dp(context, 10);
+        libraryDescriptionParams.bottomMargin = dp(context, 6);
         content.addView(libraryDescription, libraryDescriptionParams);
+
+        LinearLayout solidRow = new LinearLayout(context);
+        solidRow.setOrientation(LinearLayout.HORIZONTAL);
+        solidRow.setGravity(Gravity.CENTER_VERTICAL);
+        solidRow.setPadding(0, dp(context, 4), 0, dp(context, 4));
+
+        TextView solidLabel = new TextView(context);
+        solidLabel.setText("Solid Library background");
+        solidLabel.setTextSize(14);
+        solidLabel.setGravity(Gravity.CENTER_VERTICAL);
+        solidRow.addView(solidLabel, new LinearLayout.LayoutParams(
+            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
+        ));
+
+        final Switch solidToggle = new Switch(context);
+        solidToggle.setChecked(savedSolidBackground);
+        solidToggle.setContentDescription("Show dark solid Library background");
+        solidRow.addView(solidToggle, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ));
+        content.addView(solidRow, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ));
+
+        TextView solidDescription = new TextView(context);
+        solidDescription.setText("Turn off to remove only the dark solid background. The Aurora wallpaper, tabs and header stay customised.");
+        solidDescription.setTextSize(11);
+        solidDescription.setAlpha(0.68f);
+        LinearLayout.LayoutParams solidDescriptionParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        solidDescriptionParams.bottomMargin = dp(context, 10);
+        content.addView(solidDescription, solidDescriptionParams);
 
         TextView blurLabel = new TextView(context);
         blurLabel.setText("Backdrop blur  •  " + savedBlur + " dp");
@@ -3036,12 +3070,14 @@ public final class InlineLyricsExtension {
 
         AlertDialog dialog = new AlertDialog.Builder(context)
             .setView(content)
-            .setNegativeButton("Cancel", (d, which) ->
+            .setNegativeButton("Cancel", (d, which) -> {
                 updateGlassSettings(
                     savedBlur, savedOpacity, savedCornerRadius,
                     savedAuroraMotion, savedGlassEnabled, savedFullPlayerEnabled,
                     savedLibraryEnabled
-                ))
+                );
+                LibraryThemeRefinementExtension.setSolidBackgroundEnabled(savedSolidBackground);
+            })
             .setNeutralButton("Reset", null)
             .setPositiveButton("Save", (d, which) -> {
                 int newBlur = blur.getProgress();
@@ -3051,6 +3087,7 @@ public final class InlineLyricsExtension {
                 boolean newGlassEnabled = glassToggle.isChecked();
                 boolean newFullPlayerEnabled = fullPlayerToggle.isChecked();
                 boolean newLibraryEnabled = libraryToggle.isChecked();
+                boolean newSolidBackground = solidToggle.isChecked();
                 stored.edit()
                     .putInt("glass_blur_radius", newBlur)
                     .putInt("glass_opacity", newOpacity)
@@ -3059,11 +3096,13 @@ public final class InlineLyricsExtension {
                     .putBoolean("mini_player_glass_enabled", newGlassEnabled)
                     .putBoolean("full_player_custom_enabled", newFullPlayerEnabled)
                     .putBoolean("library_custom_enabled", newLibraryEnabled)
+                    .putBoolean("library_solid_background_enabled", newSolidBackground)
                     .apply();
                 updateGlassSettings(
                     newBlur, newOpacity, newCornerRadius, newAuroraMotion,
                     newGlassEnabled, newFullPlayerEnabled, newLibraryEnabled
                 );
+                LibraryThemeRefinementExtension.setSolidBackgroundEnabled(newSolidBackground);
             })
             .create();
         dialog.setOnShowListener(ignored -> {
@@ -3078,6 +3117,7 @@ public final class InlineLyricsExtension {
                     glassToggle.setChecked(true);
                     fullPlayerToggle.setChecked(true);
                     libraryToggle.setChecked(true);
+                    solidToggle.setChecked(true);
                 });
             }
         });

@@ -143,6 +143,7 @@ public final class LibraryThemeRefinementExtension {
         final WeakHashMap<View, Drawable> appliedActionButtonBackgrounds = new WeakHashMap<>();
         String selectedLibraryTheme = THEME_DYNAMIC_MATTE;
         int activeArtworkAccentColor = DEFAULT_ARTWORK_ACCENT;
+        boolean solidBackgroundEnabled = true;
 
         ViewGroup toolbarSurfaceParent;
         Drawable originalToolbarSurfaceBackground;
@@ -203,6 +204,9 @@ public final class LibraryThemeRefinementExtension {
         LibraryState(ViewGroup root) {
             this.root = new WeakReference<>(root);
             this.selectedLibraryTheme = readSelectedTheme(root.getContext());
+            this.solidBackgroundEnabled = root.getContext().getSharedPreferences(
+                SETTINGS_PREFS, Context.MODE_PRIVATE
+            ).getBoolean("library_solid_background_enabled", true);
         }
     }
 
@@ -286,12 +290,15 @@ public final class LibraryThemeRefinementExtension {
             backgroundCaptured = true;
             observer = list.getViewTreeObserver();
             layoutListener = () -> scanListChildren(this);
-            appliedBackground = createOpaqueMatteSurface(
-                list, originalBackground, resolveListSurfaceColor(owner)
-            );
-            list.setBackground(appliedBackground);
-            Log.i(TAG, "Opaque matte Library card attached theme="
-                + owner.selectedLibraryTheme
+            if (owner.solidBackgroundEnabled) {
+                appliedBackground = createOpaqueMatteSurface(
+                    list, originalBackground, resolveListSurfaceColor(owner)
+                );
+                list.setBackground(appliedBackground);
+            }
+            Log.i(TAG, "Library card attached solidBackground="
+                + owner.solidBackgroundEnabled
+                + " theme=" + owner.selectedLibraryTheme
                 + " color=#" + Integer.toHexString(resolveListSurfaceColor(owner))
                 + " originalBackground="
                 + (originalBackground == null ? "null" : originalBackground.getClass().getName()));
@@ -1240,6 +1247,14 @@ public final class LibraryThemeRefinementExtension {
     private static void applyTranslucentPageSurface(LibraryState state, View view) {
         Drawable current = view.getBackground();
         if (current == null) return;
+        if (!state.solidBackgroundEnabled) {
+            Drawable applied = state.appliedPageBackgrounds.remove(view);
+            Drawable original = state.originalPageBackgrounds.remove(view);
+            if (applied != null && current == applied && original != null) {
+                view.setBackground(original);
+            }
+            return;
+        }
         Drawable applied = state.appliedPageBackgrounds.get(view);
         if (current == applied) return;
         state.originalPageBackgrounds.put(view, current);
@@ -1670,6 +1685,52 @@ public final class LibraryThemeRefinementExtension {
         }
     }
 
+    /**
+     * Only stops the opaque matte list/page surfaces. The Aurora wallpaper,
+     * tabs, header and other Library customisation stay active.
+     */
+    public static void setSolidBackgroundEnabled(boolean value) {
+        MAIN.post(() -> {
+            for (ViewGroup root : new ArrayList<>(STATES.keySet())) {
+                LibraryState state = STATES.get(root);
+                if (state == null || !state.active) continue;
+                state.solidBackgroundEnabled = value;
+                for (RecyclerState recycler : new ArrayList<>(state.lists.values())) {
+                    if (recycler == null) continue;
+                    ViewGroup list = recycler.list.get();
+                    if (list == null) continue;
+                    if (!value) {
+                        if (recycler.backgroundCaptured
+                            && list.getBackground() == recycler.appliedBackground) {
+                            list.setBackground(recycler.originalBackground);
+                        }
+                        recycler.appliedBackground = null;
+                    } else if (recycler.originalBackground != null) {
+                        Drawable next = createOpaqueMatteSurface(
+                            list, recycler.originalBackground,
+                            resolveListSurfaceColor(state)
+                        );
+                        recycler.appliedBackground = next;
+                        list.setBackground(next);
+                    }
+                }
+                if (!value) {
+                    for (Map.Entry<View, Drawable> entry
+                        : new ArrayList<>(state.originalPageBackgrounds.entrySet())) {
+                        View view = entry.getKey();
+                        if (view != null
+                            && view.getBackground() == state.appliedPageBackgrounds.get(view)) {
+                            view.setBackground(entry.getValue());
+                        }
+                    }
+                    state.originalPageBackgrounds.clear();
+                    state.appliedPageBackgrounds.clear();
+                }
+                scheduleRefresh(state, 80L);
+            }
+        });
+    }
+
     /** Stops all Library customisation and restores every changed surface. */
     public static void setEnabled(boolean value) {
         enabled = value;
@@ -1882,6 +1943,14 @@ public final class LibraryThemeRefinementExtension {
             if (recycler == null) continue;
             ViewGroup list = recycler.list.get();
             if (list == null) continue;
+            if (!state.solidBackgroundEnabled) {
+                if (recycler.backgroundCaptured
+                    && list.getBackground() == recycler.appliedBackground) {
+                    list.setBackground(recycler.originalBackground);
+                }
+                recycler.appliedBackground = null;
+                continue;
+            }
             Drawable next = createOpaqueMatteSurface(
                 list, recycler.originalBackground, cardColor
             );
