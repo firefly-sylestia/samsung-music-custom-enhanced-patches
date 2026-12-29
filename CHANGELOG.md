@@ -1,3 +1,9 @@
+## [1.0.5](https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/compare/v1.0.4...v1.0.5) (2026-12-29)
+
+### 🐛 Bug Fixes
+
+* add track length filter, sleep timer entry, and native Full Player styling ([f8f26ea](https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/commit/f8f26ea5cffd9c048acb0b4892b73eb0d8ba76c2))
+
 ## [1.0.4](https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/compare/v1.0.3...v1.0.4) (2026-12-29)
 
 ### 🐛 Bug Fixes
