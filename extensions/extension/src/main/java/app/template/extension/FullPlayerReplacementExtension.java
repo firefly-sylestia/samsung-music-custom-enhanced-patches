@@ -2050,6 +2050,39 @@ public final class FullPlayerReplacementExtension {
             // the scene host. Raise controller_root so that branch cannot cover us.
             ((ViewGroup) stackHost.getParent()).bringChildToFront(stackHost);
         }
+        // Easy access to Samsung's existing Sleep Timer from the custom player.
+        // This opens Samsung Music's own SleepTimerActivity; no second timer is
+        // implemented here.
+        TextView sleepTimerButton = new TextView(context);
+        sleepTimerButton.setText("\u22EE");
+        sleepTimerButton.setTextSize(24.0f);
+        sleepTimerButton.setTextColor(Color.WHITE);
+        sleepTimerButton.setGravity(Gravity.CENTER);
+        sleepTimerButton.setPadding(dp(context, 8), dp(context, 2),
+            dp(context, 8), dp(context, 2));
+        sleepTimerButton.setClickable(true);
+        sleepTimerButton.setFocusable(true);
+        sleepTimerButton.setContentDescription("Sleep timer");
+        sleepTimerButton.setOnClickListener(view -> {
+            android.widget.PopupMenu menu =
+                new android.widget.PopupMenu(context, view);
+            menu.getMenu().add("Sleep timer");
+            menu.setOnMenuItemClickListener(item -> {
+                openSamsungSleepTimer(context);
+                return true;
+            });
+            menu.show();
+        });
+        FrameLayout.LayoutParams sleepButtonParams =
+            new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP | Gravity.END
+            );
+        sleepButtonParams.topMargin = dp(context, 4);
+        sleepButtonParams.rightMargin = dp(context, 8);
+        surface.addView(sleepTimerButton, sleepButtonParams);
+
         logDirectChildOrder("shared_chrome_parent_after_attach", stackHost);
         surface.post(() -> Log.i("SMusicFP", "SURFACE_POST_LAYOUT surface="
             + describeView(surface) + " lp=" + describeLayoutParams(surface)
@@ -5018,6 +5051,23 @@ public final class FullPlayerReplacementExtension {
 
     private static String twoDigits(int value) {
         return value < 10 ? "0" + value : Integer.toString(value);
+    }
+
+    private static void openSamsungSleepTimer(Context context) {
+        try {
+            Class<?> sleepTimerActivity = Class.forName(
+                "com.samsung.android.app.music.ui.settings.SleepTimerActivity"
+            );
+            android.content.Intent intent = new android.content.Intent(
+                context, sleepTimerActivity
+            );
+            if (!(context instanceof android.app.Activity)) {
+                intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+            }
+            context.startActivity(intent);
+        } catch (Throwable error) {
+            Log.w("SMusicFP", "Could not open Samsung Sleep Timer", error);
+        }
     }
 
     private static void runOnMain(Runnable runnable) {

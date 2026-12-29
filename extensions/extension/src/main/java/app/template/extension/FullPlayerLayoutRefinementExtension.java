@@ -8,7 +8,9 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
 import android.view.View;
+import android.content.res.ColorStateList;
 import android.view.ViewGroup;
+import android.widget.SeekBar;
 import android.widget.TextView;
 
 import java.lang.ref.WeakReference;
@@ -30,6 +32,7 @@ public final class FullPlayerLayoutRefinementExtension {
 
     private static final int FULL_PLAYER_CONTENT_ROOT_ID = SamsungMusicCompat.id(0x7f0b01ea, 0x7f0b01b7);
     private static final int TITLE_ID = SamsungMusicCompat.id(0x7f0b08d1, 0x7f0b062d);
+    private static final int ARTIST_ID = SamsungMusicCompat.id(0x7f0b00cd, 0x7f0b00ad);
     private static final int SEEK_BAR_ID = SamsungMusicCompat.id(0x7f0b077e, 0x7f0b04f2);
     private static final int SHUFFLE_ID = SamsungMusicCompat.id(0x7f0b07f8, 0x7f0b055b);
     private static final int PREVIOUS_ID = SamsungMusicCompat.id(0x7f0b06e7, 0x7f0b0470);
@@ -52,6 +55,23 @@ public final class FullPlayerLayoutRefinementExtension {
         WeakReference<TextView> title = new WeakReference<>(null);
         android.graphics.Typeface originalTitleTypeface;
         boolean titleTypefaceCaptured;
+        int originalTitleColor;
+        boolean titleColorCaptured;
+        float originalTitleSize;
+        boolean titleSizeCaptured;
+
+        WeakReference<TextView> artist = new WeakReference<>(null);
+        android.graphics.Typeface originalArtistTypeface;
+        boolean artistTypefaceCaptured;
+        int originalArtistColor;
+        boolean artistColorCaptured;
+        float originalArtistSize;
+        boolean artistSizeCaptured;
+
+        SeekBar seekBar;
+        ColorStateList originalSeekBarProgressTint;
+        ColorStateList originalSeekBarThumbTint;
+        boolean seekBarColorsCaptured;
 
         ViewGroup transportParent;
         Drawable originalTransportBackground;
@@ -170,6 +190,8 @@ public final class FullPlayerLayoutRefinementExtension {
         if (root == null || !state.active) return;
 
         styleTitle(state, root);
+        styleArtist(state, root);
+        styleSeekBar(state, root);
         applyTransportCapsule(state, root);
     }
 
@@ -178,15 +200,60 @@ public final class FullPlayerLayoutRefinementExtension {
         if (!(titleView instanceof TextView)) return;
 
         TextView title = (TextView) titleView;
-        if (!state.titleTypefaceCaptured || state.title.get() != title) {
+        if (state.title.get() != title) {
             state.title = new WeakReference<>(title);
             state.originalTitleTypeface = title.getTypeface();
             state.titleTypefaceCaptured = true;
+            state.originalTitleColor = title.getCurrentTextColor();
+            state.titleColorCaptured = true;
+            state.originalTitleSize = title.getTextSize();
+            state.titleSizeCaptured = true;
         }
 
         title.setTypeface(android.graphics.Typeface.create(
             "sans-serif-medium", android.graphics.Typeface.NORMAL
         ));
+        title.setTextSize(20.0f);
+        title.setTextColor(Color.WHITE);
+    }
+
+    private static void styleArtist(PlayerState state, ViewGroup root) {
+        View artistView = root.findViewById(ARTIST_ID);
+        if (!(artistView instanceof TextView)) return;
+
+        TextView artist = (TextView) artistView;
+        if (state.artist.get() != artist) {
+            state.artist = new WeakReference<>(artist);
+            state.originalArtistTypeface = artist.getTypeface();
+            state.artistTypefaceCaptured = true;
+            state.originalArtistColor = artist.getCurrentTextColor();
+            state.artistColorCaptured = true;
+            state.originalArtistSize = artist.getTextSize();
+            state.artistSizeCaptured = true;
+        }
+
+        artist.setTypeface(android.graphics.Typeface.create(
+            "sans-serif", android.graphics.Typeface.NORMAL
+        ));
+        artist.setTextSize(14.5f);
+        artist.setTextColor(Color.argb(194, 242, 245, 250));
+    }
+
+    private static void styleSeekBar(PlayerState state, ViewGroup root) {
+        View seekView = root.findViewById(SEEK_BAR_ID);
+        if (!(seekView instanceof SeekBar)) return;
+
+        SeekBar seekBar = (SeekBar) seekView;
+        if (state.seekBar != seekBar) {
+            state.seekBar = seekBar;
+            state.originalSeekBarProgressTint = seekBar.getProgressTintList();
+            state.originalSeekBarThumbTint = seekBar.getThumbTintList();
+            state.seekBarColorsCaptured = true;
+        }
+
+        ColorStateList white = ColorStateList.valueOf(Color.WHITE);
+        seekBar.setProgressTintList(white);
+        seekBar.setThumbTintList(white);
     }
 
     /**
@@ -434,6 +501,26 @@ public final class FullPlayerLayoutRefinementExtension {
         TextView title = state.title.get();
         if (title != null && state.titleTypefaceCaptured) {
             title.setTypeface(state.originalTitleTypeface);
+            if (state.titleColorCaptured) title.setTextColor(state.originalTitleColor);
+            if (state.titleSizeCaptured) title.setTextSize(
+                android.util.TypedValue.COMPLEX_UNIT_PX,
+                state.originalTitleSize
+            );
+        }
+
+        TextView artist = state.artist.get();
+        if (artist != null && state.artistTypefaceCaptured) {
+            artist.setTypeface(state.originalArtistTypeface);
+            if (state.artistColorCaptured) artist.setTextColor(state.originalArtistColor);
+            if (state.artistSizeCaptured) artist.setTextSize(
+                android.util.TypedValue.COMPLEX_UNIT_PX,
+                state.originalArtistSize
+            );
+        }
+
+        if (state.seekBar != null && state.seekBarColorsCaptured) {
+            state.seekBar.setProgressTintList(state.originalSeekBarProgressTint);
+            state.seekBar.setThumbTintList(state.originalSeekBarThumbTint);
         }
 
         ViewGroup root = state.root.get();

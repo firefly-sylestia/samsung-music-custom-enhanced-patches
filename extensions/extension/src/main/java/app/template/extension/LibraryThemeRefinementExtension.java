@@ -75,6 +75,7 @@ public final class LibraryThemeRefinementExtension {
     private static final int TAB_TEXT_ID = SamsungMusicCompat.id(0, 0x7f0b05dd);
     private static final int ITEM_VIEW_ID = SamsungMusicCompat.id(0x7f0b0555, 0x7f0b0310);
     private static final int THUMBNAIL_ID = SamsungMusicCompat.id(0x7f0b08b9, 0x7f0b060f);
+    private static final int DURATION_TIME_ID = SamsungMusicCompat.id(0x7f0b0248, 0x7f0b020d);
 
     private static final int LIST_ARTWORK_RADIUS_DP = 8;
     private static final int GRID_ARTWORK_RADIUS_DP = 12;
@@ -144,6 +145,7 @@ public final class LibraryThemeRefinementExtension {
         String selectedLibraryTheme = THEME_DYNAMIC_MATTE;
         int activeArtworkAccentColor = DEFAULT_ARTWORK_ACCENT;
         boolean solidBackgroundEnabled = true;
+        int minTrackLengthSeconds;
 
         ViewGroup toolbarSurfaceParent;
         Drawable originalToolbarSurfaceBackground;
@@ -207,6 +209,9 @@ public final class LibraryThemeRefinementExtension {
             this.solidBackgroundEnabled = root.getContext().getSharedPreferences(
                 SETTINGS_PREFS, Context.MODE_PRIVATE
             ).getBoolean("library_solid_background_enabled", true);
+            this.minTrackLengthSeconds = root.getContext().getSharedPreferences(
+                SETTINGS_PREFS, Context.MODE_PRIVATE
+            ).getInt("library_min_track_length_seconds", 0);
         }
     }
 
@@ -1541,6 +1546,7 @@ public final class LibraryThemeRefinementExtension {
             if (child != null && child.getId() == ITEM_VIEW_ID) {
                 styleItem(state, list, child);
                 styleRowDividers(state, list, child);
+                applyTrackLengthFilter(state, child);
             }
         }
 
@@ -1729,6 +1735,85 @@ public final class LibraryThemeRefinementExtension {
                 scheduleRefresh(state, 80L);
             }
         });
+    }
+
+    /**
+     * Hides Library tracks shorter than the chosen number of seconds. A value
+     * of 0 restores all tracks.
+     */
+    public static void setMinTrackLengthSeconds(int value) {
+        MAIN.post(() -> {
+            for (ViewGroup root : new ArrayList<>(STATES.keySet())) {
+                LibraryState state = STATES.get(root);
+                if (state == null || !state.active) continue;
+                state.minTrackLengthSeconds = Math.max(0, value);
+                for (RecyclerState recycler : new ArrayList<>(state.lists.values())) {
+                    if (recycler != null) scanListChildren(recycler);
+                }
+            }
+        });
+    }
+
+    private static void applyTrackLengthFilter(RecyclerState state, View item) {
+        if (state == null || item == null) return;
+        int thresholdSeconds = state.owner == null ? 0
+            : state.owner.minTrackLengthSeconds;
+        if (thresholdSeconds <= 0) {
+            item.setVisibility(View.VISIBLE);
+            return;
+        }
+        int durationMs = findTrackDurationMs(item);
+        if (durationMs < 0) {
+            item.setVisibility(View.VISIBLE);
+            return;
+        }
+        item.setVisibility(durationMs < thresholdSeconds * 1000L
+            ? View.GONE : View.VISIBLE);
+    }
+
+    private static int findTrackDurationMs(View view) {
+        if (view == null) return -1;
+        if (view instanceof TextView) {
+            int parsed = parseDurationMs(((TextView) view).getText());
+            if (parsed >= 0) return parsed;
+        }
+        if (view.getId() == DURATION_TIME_ID && view instanceof TextView) {
+            int parsed = parseDurationMs(((TextView) view).getText());
+            if (parsed >= 0) return parsed;
+        }
+        View durationView = view.findViewById(DURATION_TIME_ID);
+        if (durationView instanceof TextView) {
+            int parsed = parseDurationMs(((TextView) durationView).getText());
+            if (parsed >= 0) return parsed;
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                int parsed = findTrackDurationMs(group.getChildAt(i));
+                if (parsed >= 0) return parsed;
+            }
+        }
+        return -1;
+    }
+
+    private static int parseDurationMs(CharSequence text) {
+        if (text == null) return -1;
+        String value = text.toString().trim();
+        if (!value.matches("\\d{1,2}:\\d{2}(:\\d{2})?")) return -1;
+        String[] parts = value.split(":");
+        try {
+            if (parts.length == 2) {
+                return (Integer.parseInt(parts[0]) * 60
+                    + Integer.parseInt(parts[1])) * 1000;
+            }
+            if (parts.length == 3) {
+                return (Integer.parseInt(parts[0]) * 3600
+                    + Integer.parseInt(parts[1]) * 60
+                    + Integer.parseInt(parts[2])) * 1000;
+            }
+        } catch (NumberFormatException ignored) {
+        }
+        return -1;
     }
 
     /** Stops all Library customisation and restores every changed surface. */

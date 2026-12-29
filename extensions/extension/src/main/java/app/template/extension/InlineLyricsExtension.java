@@ -2788,6 +2788,7 @@ public final class InlineLyricsExtension {
         boolean savedFullPlayerEnabled = stored.getBoolean("full_player_custom_enabled", true);
         boolean savedLibraryEnabled = stored.getBoolean("library_custom_enabled", true);
         boolean savedSolidBackground = stored.getBoolean("library_solid_background_enabled", true);
+        int savedMinTrackLength = stored.getInt("library_min_track_length_seconds", 0);
 
         LinearLayout content = new LinearLayout(context);
         content.setOrientation(LinearLayout.VERTICAL);
@@ -2951,8 +2952,41 @@ public final class InlineLyricsExtension {
         LinearLayout.LayoutParams solidDescriptionParams = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         );
-        solidDescriptionParams.bottomMargin = dp(context, 10);
+        solidDescriptionParams.bottomMargin = dp(context, 6);
         content.addView(solidDescription, solidDescriptionParams);
+
+        TextView minTrackLabel = new TextView(context);
+        minTrackLabel.setText("Minimum track length  •  " + savedMinTrackLength + " s");
+        minTrackLabel.setTextSize(13);
+        content.addView(minTrackLabel, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ));
+
+        SeekBar minTrackSeekBar = new SeekBar(context);
+        minTrackSeekBar.setMax(300);
+        minTrackSeekBar.setProgress(savedMinTrackLength);
+        minTrackSeekBar.setContentDescription("Minimum track length");
+        content.addView(minTrackSeekBar, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ));
+
+        TextView minTrackDescription = new TextView(context);
+        minTrackDescription.setText("Hide Library tracks shorter than this. Set to 0 to show all tracks.");
+        minTrackDescription.setTextSize(11);
+        minTrackDescription.setAlpha(0.68f);
+        LinearLayout.LayoutParams minTrackDescriptionParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        minTrackDescriptionParams.bottomMargin = dp(context, 10);
+        content.addView(minTrackDescription, minTrackDescriptionParams);
+
+        minTrackSeekBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar bar, int value, boolean fromUser) {
+                minTrackLabel.setText("Minimum track length  •  " + value + " s");
+            }
+            @Override public void onStartTrackingTouch(SeekBar bar) {}
+            @Override public void onStopTrackingTouch(SeekBar bar) {}
+        });
 
         TextView blurLabel = new TextView(context);
         blurLabel.setText("Backdrop blur  •  " + savedBlur + " dp");
@@ -3077,6 +3111,7 @@ public final class InlineLyricsExtension {
                     savedLibraryEnabled
                 );
                 LibraryThemeRefinementExtension.setSolidBackgroundEnabled(savedSolidBackground);
+                LibraryThemeRefinementExtension.setMinTrackLengthSeconds(savedMinTrackLength);
             })
             .setNeutralButton("Reset", null)
             .setPositiveButton("Save", (d, which) -> {
@@ -3088,6 +3123,7 @@ public final class InlineLyricsExtension {
                 boolean newFullPlayerEnabled = fullPlayerToggle.isChecked();
                 boolean newLibraryEnabled = libraryToggle.isChecked();
                 boolean newSolidBackground = solidToggle.isChecked();
+                int newMinTrackLength = minTrackSeekBar.getProgress();
                 stored.edit()
                     .putInt("glass_blur_radius", newBlur)
                     .putInt("glass_opacity", newOpacity)
@@ -3097,12 +3133,14 @@ public final class InlineLyricsExtension {
                     .putBoolean("full_player_custom_enabled", newFullPlayerEnabled)
                     .putBoolean("library_custom_enabled", newLibraryEnabled)
                     .putBoolean("library_solid_background_enabled", newSolidBackground)
+                    .putInt("library_min_track_length_seconds", newMinTrackLength)
                     .apply();
                 updateGlassSettings(
                     newBlur, newOpacity, newCornerRadius, newAuroraMotion,
                     newGlassEnabled, newFullPlayerEnabled, newLibraryEnabled
                 );
                 LibraryThemeRefinementExtension.setSolidBackgroundEnabled(newSolidBackground);
+                LibraryThemeRefinementExtension.setMinTrackLengthSeconds(newMinTrackLength);
             })
             .create();
         dialog.setOnShowListener(ignored -> {
@@ -3118,6 +3156,8 @@ public final class InlineLyricsExtension {
                     fullPlayerToggle.setChecked(true);
                     libraryToggle.setChecked(true);
                     solidToggle.setChecked(true);
+                    minTrackSeekBar.setProgress(0);
+                    minTrackLabel.setText("Minimum track length  •  0 s");
                 });
             }
         });
