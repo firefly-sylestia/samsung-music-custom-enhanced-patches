@@ -2248,8 +2248,8 @@ public final class LibraryThemeRefinementExtension {
         AlertDialog dialog = new AlertDialog.Builder(context)
             .setTitle("Theme")
             .setView(scroll)
-            .setNegativeButton("Cancel", (dialog, which) -> dialog.dismiss())
-            .setPositiveButton("Apply & Restart App", (dialog, which) -> {
+            .setNegativeButton("Cancel", (d, which) -> d.dismiss())
+            .setPositiveButton("Apply & Restart App", (d, which) -> {
                 prefs.edit().putString(PREF_LIBRARY_THEME, selectedTheme[0]).apply();
                 restartSamsungMusic(context);
             })
