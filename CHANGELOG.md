@@ -1,3 +1,13 @@
+## [1.1.0](https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/compare/v1.0.5...v1.1.0) (2026-12-29)
+
+### ✨ New Features
+
+* show full lyrics inside the Full Player instead of a dialog ([e7bb650](https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/commit/e7bb650d5cad068d165c2c7986857ac3735e1264))
+
+### 🐛 Bug Fixes
+
+* cast lyrics container before clearing views ([426dff4](https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/commit/426dff419716884e06814019d3fb7c4f5e93962f))
+
 ## [1.0.5](https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/compare/v1.0.4...v1.0.5) (2026-12-29)
 
 ### 🐛 Bug Fixes
