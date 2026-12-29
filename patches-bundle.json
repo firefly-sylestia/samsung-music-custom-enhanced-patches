@@ -1,8 +1,8 @@
 {
-  "created_at": "2026-12-29T15:51:40",
-  "description": "## [1.0.2](https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/compare/v1.0.1...v1.0.2) (2026-12-29)\n\n### 🐛 Bug Fixes\n\n* resolve dialog lambda variable name clash in Theme picker ([05ddc84](https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/commit/05ddc84fedd141bc249c26dd6e91701ef8f77033))\n* restore Full Player on 16.2.47.3 and add native-appearance switches ([8ca105f](https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/commit/8ca105f1ff8086d43c9dac54f22dceac5bd36a17))",
-  "download_url": "https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/releases/download/v1.0.2/patches-1.0.2.mpp",
+  "created_at": "2026-12-29T16:39:20",
+  "description": "## [1.0.3](https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/compare/v1.0.2...v1.0.3) (2026-12-29)\n\n### 🐛 Bug Fixes\n\n* support both Samsung Music versions and refine player surfaces ([11abd01](https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/commit/11abd01232055b2f443dde3ad290b607c1904a99))",
+  "download_url": "https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/releases/download/v1.0.3/patches-1.0.3.mpp",
   "signature_download_url": "",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "public_key": "bP/vigb5xE0HwJpg7egVIRlIJpzZzJAd5LnaphatcQA="
 }
