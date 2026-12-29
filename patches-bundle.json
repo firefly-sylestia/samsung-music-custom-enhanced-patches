@@ -1,8 +1,8 @@
 {
-  "created_at": "2026-12-29T16:39:20",
-  "description": "## [1.0.3](https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/compare/v1.0.2...v1.0.3) (2026-12-29)\n\n### 🐛 Bug Fixes\n\n* support both Samsung Music versions and refine player surfaces ([11abd01](https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/commit/11abd01232055b2f443dde3ad290b607c1904a99))",
-  "download_url": "https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/releases/download/v1.0.3/patches-1.0.3.mpp",
+  "created_at": "2026-12-29T17:17:34",
+  "description": "## [1.0.4](https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/compare/v1.0.3...v1.0.4) (2026-12-29)\n\n### 🐛 Bug Fixes\n\n* layer latest Full Player above native views, expand lyrics, add solid Library background switch ([50732a5](https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/commit/50732a54fdee518eabfb6a4dc1059bce3d9350a3))",
+  "download_url": "https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/releases/download/v1.0.4/patches-1.0.4.mpp",
   "signature_download_url": "",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "public_key": "bP/vigb5xE0HwJpg7egVIRlIJpzZzJAd5LnaphatcQA="
 }
