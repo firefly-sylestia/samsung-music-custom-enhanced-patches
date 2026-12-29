@@ -247,7 +247,7 @@ public final class LibraryHeaderCustomizationExtension {
         Object fragment, Context context, int attempt
     ) {
         try {
-            Object stateHolder = readObfuscatedField(fragment, "b");
+            Object stateHolder = readObfuscatedField(fragment, "A0");
             Object screen = readObfuscatedField(stateHolder, "g");
             if (screen == null) {
                 retrySettingsInstall(fragment, context, attempt);
@@ -256,32 +256,32 @@ public final class LibraryHeaderCustomizationExtension {
 
             Class<?> preferenceClass = Class.forName("androidx.preference.Preference");
             Object category = invokePreferenceMethod(
-                screen, "H", new Class<?>[] { CharSequence.class }, SETTINGS_CATEGORY_KEY
+                screen, "L", new Class<?>[] { CharSequence.class }, SETTINGS_CATEGORY_KEY
             );
 
             if (category == null) {
                 Class<?> categoryClass = Class.forName("androidx.preference.PreferenceCategory");
                 category = categoryClass.getConstructor(Context.class).newInstance(context);
-                writeObfuscatedField(category, "l", SETTINGS_CATEGORY_KEY);
+                writeObfuscatedField(category, "m", SETTINGS_CATEGORY_KEY);
                 writeObfuscatedField(category, "h", "Happy Man");
                 writeObfuscatedField(category, "g", Integer.MAX_VALUE - 100);
                 invokePreferenceMethod(
-                    screen, "G", new Class<?>[] { preferenceClass }, category
+                    screen, "K", new Class<?>[] { preferenceClass }, category
                 );
             }
 
             Object entry = invokePreferenceMethod(
-                screen, "H", new Class<?>[] { CharSequence.class }, SETTINGS_ENTRY_KEY
+                screen, "L", new Class<?>[] { CharSequence.class }, SETTINGS_ENTRY_KEY
             );
             if (entry == null) {
                 entry = preferenceClass.getConstructor(Context.class).newInstance(context);
-                writeObfuscatedField(entry, "l", SETTINGS_ENTRY_KEY);
+                writeObfuscatedField(entry, "m", SETTINGS_ENTRY_KEY);
                 writeObfuscatedField(entry, "h", "Library Header Name");
                 writeObfuscatedField(entry, "i",
                     "Set a custom name for the Library toolbar. Leave it empty to keep Samsung Music.");
                 writeObfuscatedField(entry, "g", Integer.MAX_VALUE - 97);
                 invokePreferenceMethod(
-                    category, "G", new Class<?>[] { preferenceClass }, entry
+                    category, "K", new Class<?>[] { preferenceClass }, entry
                 );
             }
 
@@ -309,7 +309,7 @@ public final class LibraryHeaderCustomizationExtension {
     public static boolean onPreferenceClicked(Object fragment, Object preference) {
         if (fragment == null || preference == null) return false;
         try {
-            Object key = readObfuscatedField(preference, "l");
+            Object key = readObfuscatedField(preference, "m");
             if (!SETTINGS_ENTRY_KEY.equals(key)) return false;
 
             Context context = (Context) readObfuscatedField(preference, "a");

@@ -247,3 +247,4 @@ The integrated visual candidate continues to use the verified My Music host and 
 - Min SDK: 30; target SDK: 36
 - UI note: 16.2.47.3 uses a One UI 9.5 redesign. Full Player is now `ui.player.fullplayer.p`; Mini Player is `ui.player.miniplayer.d`; lyrics are `ui.player.lyrics.k` with position helper `ui.player.lyrics.s`; settings is `ui.settings.A`; My Music is `ui.mymusic.MyMusicFragment` (TabLayout + ViewPager2).
 - Fingerprints and extension resource IDs were migrated by exact class/method/string and resource-name lookup. Re-verify on a device after the GitHub Actions build.
+- 16.2.47.3 bundles a newer AndroidX Preference library: the Preference key field is now `androidx.preference.Preference.m` (was `l`), `PreferenceFragmentCompat` screen holder is now `androidx.preference.r.A0` (was `b`), and `PreferenceGroup` find/add methods are now `L(CharSequence)` and `K(Preference)` (were `H` and `G`). The extension settings entries use these mapped names.

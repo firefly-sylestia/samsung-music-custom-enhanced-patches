@@ -2687,7 +2687,7 @@ public final class InlineLyricsExtension {
 
     private static void tryInstallSettingsEntry(Object fragment, Context context, int attempt) {
         try {
-            Object stateHolder = readField(fragment, "b");
+            Object stateHolder = readField(fragment, "A0");
             Object screen = readField(stateHolder, "g");
             if (screen == null) {
                 retrySettingsInstall(fragment, context, attempt);
@@ -2696,27 +2696,27 @@ public final class InlineLyricsExtension {
 
             Class<?> preferenceClass = Class.forName("androidx.preference.Preference");
             Object category = invoke(
-                screen, "H", new Class<?>[]{CharSequence.class}, SETTINGS_CATEGORY_KEY
+                screen, "L", new Class<?>[]{CharSequence.class}, SETTINGS_CATEGORY_KEY
             );
             if (category == null) {
                 Class<?> categoryClass = Class.forName("androidx.preference.PreferenceCategory");
                 category = categoryClass.getConstructor(Context.class).newInstance(context);
-                setField(category, "l", SETTINGS_CATEGORY_KEY);
+                setField(category, "m", SETTINGS_CATEGORY_KEY);
                 setField(category, "h", "Happy Man");
                 setField(category, "g", Integer.MAX_VALUE - 100);
-                invoke(screen, "G", new Class<?>[]{preferenceClass}, category);
+                invoke(screen, "K", new Class<?>[]{preferenceClass}, category);
             }
 
             Object entry = invoke(
-                screen, "H", new Class<?>[]{CharSequence.class}, SETTINGS_ENTRY_KEY
+                screen, "L", new Class<?>[]{CharSequence.class}, SETTINGS_ENTRY_KEY
             );
             if (entry == null) {
                 entry = preferenceClass.getConstructor(Context.class).newInstance(context);
-                setField(entry, "l", SETTINGS_ENTRY_KEY);
+                setField(entry, "m", SETTINGS_ENTRY_KEY);
                 setField(entry, "h", "Appearance");
                 setField(entry, "i", "Adjust glass blur, tint, Mini Player radius and Aurora movement.");
                 setField(entry, "g", Integer.MAX_VALUE - 99);
-                invoke(category, "G", new Class<?>[]{preferenceClass}, entry);
+                invoke(category, "K", new Class<?>[]{preferenceClass}, entry);
             }
             Log.i(TAG, "Happy Man settings installed using obfuscated Preference APIs");
         } catch (Throwable error) {
@@ -2740,7 +2740,7 @@ public final class InlineLyricsExtension {
     public static boolean onPreferenceClicked(Object fragment, Object preference) {
         if (fragment == null || preference == null) return false;
         try {
-            Object key = readField(preference, "l");
+            Object key = readField(preference, "m");
             if (!SETTINGS_ENTRY_KEY.equals(key)) return false;
             Context context = (Context) readField(preference, "a");
             if (context == null) return false;
