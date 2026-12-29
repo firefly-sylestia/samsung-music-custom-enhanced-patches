@@ -168,6 +168,8 @@ public final class FullPlayerReplacementExtension {
         ImageView backdropImage;
         View backdropScrim;
         LinearLayout contentColumn;
+        ScrollView scroll;
+        LinearLayout lyricsFullContainer;
         FrameLayout artworkFrame;
         FrameLayout artworkCard;
         ArtworkGlowView artworkGlow;
@@ -1644,6 +1646,7 @@ public final class FullPlayerReplacementExtension {
             ScrollView.LayoutParams.WRAP_CONTENT
         ));
         state.contentColumn = column;
+        state.scroll = scroll;
 
         // A separate halo frame keeps the 28dp artwork corners clean while allowing
         // the dominant-color glow to extend beyond the clipped image surface.
@@ -1780,7 +1783,7 @@ public final class FullPlayerReplacementExtension {
         lyricsText.setFocusable(true);
         lyricsText.setContentDescription("Open full synchronized lyrics");
         lyricsText.setOnClickListener(v ->
-            InlineLyricsExtension.openFullLyricsFromCustomPlayer()
+            InlineLyricsExtension.toggleFullLyricsInPlayer()
         );
         lyricsText.setVerticalFadingEdgeEnabled(true);
         lyricsText.setFadingEdgeLength(dp(context, 12));
@@ -1796,6 +1799,16 @@ public final class FullPlayerReplacementExtension {
         );
         lyricsParams.bottomMargin = dp(context, 12);
         column.addView(lyricsCard, lyricsParams);
+
+        // Full lyrics expand in place instead of opening a separate dialog.
+        LinearLayout lyricsFullContainer = new LinearLayout(context);
+        lyricsFullContainer.setOrientation(LinearLayout.VERTICAL);
+        lyricsFullContainer.setVisibility(View.GONE);
+        state.lyricsFullContainer = lyricsFullContainer;
+        column.addView(lyricsFullContainer, new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ));
 
         // Four independent quick-action mirrors forward to the corresponding OEM actions.
         LinearLayout actions = new LinearLayout(context);
@@ -3641,6 +3654,22 @@ public final class FullPlayerReplacementExtension {
         runOnMain(() -> {
             if (activeState != null) clearState(activeState);
         });
+    }
+
+    public static View getLyricsFullContainer() {
+        PlayerState state = activeState;
+        return state == null ? null : state.lyricsFullContainer;
+    }
+
+    public static ScrollView getLyricsFullScroll() {
+        PlayerState state = activeState;
+        return state == null ? null : state.scroll;
+    }
+
+    public static void setLyricsFullVisible(boolean visible) {
+        PlayerState state = activeState;
+        if (state == null || state.lyricsFullContainer == null) return;
+        state.lyricsFullContainer.setVisibility(visible ? View.VISIBLE : View.GONE);
     }
 
     /** Hooked at Full Player scene detach. The argument may be the outer scene host. */

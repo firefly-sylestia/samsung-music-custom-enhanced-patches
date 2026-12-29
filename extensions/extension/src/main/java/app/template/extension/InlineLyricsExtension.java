@@ -2030,6 +2030,25 @@ public final class InlineLyricsExtension {
         MAIN.removeCallbacks(TICKER);
         tickerScheduled = false;
 
+        View fullContainer = FullPlayerReplacementExtension.getLyricsFullContainer();
+        ScrollView fullScroll = FullPlayerReplacementExtension.getLyricsFullScroll();
+        if (fullContainer instanceof LinearLayout && fullScroll != null) {
+            if (fullContainer.getVisibility() == View.VISIBLE) {
+                dismissLyricsPanel();
+                return;
+            }
+            lyricsPanelRowsContainer = (LinearLayout) fullContainer;
+            lyricsPanelScrollView = fullScroll;
+            lyricsPanelModel = null;
+            fullContainer.setVisibility(View.VISIBLE);
+            fullContainer.removeAllViews();
+            rebuildLyricsPanelRows();
+            FullPlayerReplacementExtension.setLyricsFullVisible(true);
+            MAIN.post(LYRICS_PANEL_TICKER);
+            fullScroll.post(() -> fullScroll.smoothScrollTo(0, fullContainer.getTop()));
+            return;
+        }
+
         LinearLayout panel = new LinearLayout(activity);
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -2069,15 +2088,10 @@ public final class InlineLyricsExtension {
         back.setMinWidth(dp(activity, 48));
         back.setOnClickListener(v -> dismissLyricsPanel());
 
-        TextView heading = new TextView(activity);
-        heading.setText("Lyrics");
-        heading.setTextSize(19);
-        heading.setTextColor(Color.WHITE);
-        heading.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        heading.setGravity(Gravity.CENTER_VERTICAL);
-
+        // No heading: the lyrics rows use the full panel area.
         header.addView(back, new LinearLayout.LayoutParams(dp(activity, 52), dp(activity, 54)));
-        header.addView(heading, new LinearLayout.LayoutParams(
+        View headerSpacer = new View(activity);
+        header.addView(headerSpacer, new LinearLayout.LayoutParams(
             0, ViewGroup.LayoutParams.MATCH_PARENT, 1f
         ));
 
@@ -2184,8 +2198,7 @@ public final class InlineLyricsExtension {
     private static final Runnable LYRICS_PANEL_TICKER = new Runnable() {
         @Override
         public void run() {
-            Dialog dialog = lyricsDialog;
-            if (!lyricsPanelOpen || dialog == null || !dialog.isShowing()) return;
+            if (!lyricsPanelOpen) return;
             updateLyricsPanel();
             MAIN.postDelayed(this, 100L);
         }
@@ -2220,11 +2233,12 @@ public final class InlineLyricsExtension {
 
                 TextView row = new TextView(context);
                 row.setText(value);
-                row.setTextSize(21);
-                row.setTextColor(Color.rgb(222, 222, 230));
+                row.setTextSize(24);
+                row.setTextColor(Color.rgb(196, 202, 214));
                 row.setGravity(Gravity.CENTER);
-                row.setPadding(dp(context, 18), dp(context, 17), dp(context, 18), dp(context, 17));
-                row.setMinHeight(dp(context, 58));
+                row.setLineSpacing(dp(context, 4), 1.0f);
+                row.setPadding(dp(context, 18), dp(context, 20), dp(context, 18), dp(context, 20));
+                row.setMinHeight(dp(context, 64));
                 row.setIncludeFontPadding(true);
                 row.setClickable(true);
                 row.setFocusable(true);
@@ -2259,7 +2273,7 @@ public final class InlineLyricsExtension {
     }
 
     private static void updateLyricsPanel() {
-        if (!lyricsPanelOpen || lyricsDialog == null || !lyricsDialog.isShowing()) return;
+        if (!lyricsPanelOpen) return;
 
         Object model = lyricsModel;
         if (model == null) {
@@ -2303,7 +2317,7 @@ public final class InlineLyricsExtension {
         if (modelIndex == activeLyricsPanelIndex) return;
 
         for (TextView row : LYRICS_PANEL_ROWS) {
-            row.setTextColor(Color.rgb(222, 222, 230));
+            row.setTextColor(Color.rgb(176, 184, 200));
             row.setTypeface(Typeface.DEFAULT, Typeface.NORMAL);
             row.setScaleX(1f);
             row.setScaleY(1f);
@@ -2313,10 +2327,10 @@ public final class InlineLyricsExtension {
         if (rowIndex < 0 || rowIndex >= LYRICS_PANEL_ROWS.size()) return;
 
         TextView active = LYRICS_PANEL_ROWS.get(rowIndex);
-        active.setTextColor(Color.rgb(104, 166, 255));
+        active.setTextColor(Color.rgb(255, 255, 255));
         active.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        active.setScaleX(1.02f);
-        active.setScaleY(1.02f);
+        active.setScaleX(1.03f);
+        active.setScaleY(1.03f);
 
         ScrollView scroll = lyricsPanelScrollView;
         if (scroll != null && SystemClock.uptimeMillis() >= manualLyricsScrollUntilUptimeMs) {
@@ -2524,7 +2538,7 @@ public final class InlineLyricsExtension {
     private static void performNativeLyricsRecyclerClick(
         Object recycler, int adapterPosition, int fallbackPosition, int attempt
     ) {
-        if (!lyricsPanelOpen || lyricsDialog == null || !lyricsDialog.isShowing()) return;
+        if (!lyricsPanelOpen) return;
 
         try {
             Object holder = invoke(
@@ -2614,6 +2628,7 @@ public final class InlineLyricsExtension {
         MAIN.removeCallbacks(LYRICS_PANEL_TICKER);
         cancelLyricsAutoScroll();
         lyricsPanelOpen = false;
+        FullPlayerReplacementExtension.setLyricsFullVisible(false);
         lyricsDialog = null;
         lyricsPanelScrollView = null;
         lyricsPanelRowsContainer = null;
@@ -3418,8 +3433,8 @@ public final class InlineLyricsExtension {
         });
     }
 
-    /** Opens the original full-lyrics dialog from the replacement capsule. */
-    public static void openFullLyricsFromCustomPlayer() {
+    /** Toggles the full lyrics view inside the replacement Full Player. */
+    public static void toggleFullLyricsInPlayer() {
         MAIN.post(InlineLyricsExtension::openNativeLyrics);
     }
 
