@@ -1,8 +1,8 @@
 {
-  "created_at": "2026-12-29T17:39:16",
-  "description": "## [1.0.5](https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/compare/v1.0.4...v1.0.5) (2026-12-29)\n\n### 🐛 Bug Fixes\n\n* add track length filter, sleep timer entry, and native Full Player styling ([f8f26ea](https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/commit/f8f26ea5cffd9c048acb0b4892b73eb0d8ba76c2))",
-  "download_url": "https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/releases/download/v1.0.5/patches-1.0.5.mpp",
+  "created_at": "2026-12-29T18:00:56",
+  "description": "## [1.1.0](https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/compare/v1.0.5...v1.1.0) (2026-12-29)\n\n### ✨ New Features\n\n* show full lyrics inside the Full Player instead of a dialog ([e7bb650](https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/commit/e7bb650d5cad068d165c2c7986857ac3735e1264))\n\n### 🐛 Bug Fixes\n\n* cast lyrics container before clearing views ([426dff4](https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/commit/426dff419716884e06814019d3fb7c4f5e93962f))",
+  "download_url": "https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/releases/download/v1.1.0/patches-1.1.0.mpp",
   "signature_download_url": "",
-  "version": "1.0.5",
+  "version": "1.1.0",
   "public_key": "bP/vigb5xE0HwJpg7egVIRlIJpzZzJAd5LnaphatcQA="
 }
