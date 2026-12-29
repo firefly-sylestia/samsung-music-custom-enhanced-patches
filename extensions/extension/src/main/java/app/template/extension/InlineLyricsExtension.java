@@ -2041,7 +2041,7 @@ public final class InlineLyricsExtension {
             lyricsPanelScrollView = fullScroll;
             lyricsPanelModel = null;
             fullContainer.setVisibility(View.VISIBLE);
-            fullContainer.removeAllViews();
+            ((LinearLayout) fullContainer).removeAllViews();
             rebuildLyricsPanelRows();
             FullPlayerReplacementExtension.setLyricsFullVisible(true);
             MAIN.post(LYRICS_PANEL_TICKER);
