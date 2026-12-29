@@ -28,14 +28,14 @@ public final class FullPlayerLayoutRefinementExtension {
     private static final String TAG = "FullPlayerLayout";
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
-    private static final int FULL_PLAYER_CONTENT_ROOT_ID = 0x7f0b01ea;
-    private static final int TITLE_ID = 0x7f0b08d1;
-    private static final int SEEK_BAR_ID = 0x7f0b077e;
-    private static final int SHUFFLE_ID = 0x7f0b07f8;
-    private static final int PREVIOUS_ID = 0x7f0b06e7;
-    private static final int PLAY_PAUSE_ID = 0x7f0b06c8;
-    private static final int NEXT_ID = 0x7f0b0664;
-    private static final int REPEAT_ID = 0x7f0b0727;
+    private static final int FULL_PLAYER_CONTENT_ROOT_ID = SamsungMusicCompat.id(0x7f0b01ea, 0x7f0b01b7);
+    private static final int TITLE_ID = SamsungMusicCompat.id(0x7f0b08d1, 0x7f0b062d);
+    private static final int SEEK_BAR_ID = SamsungMusicCompat.id(0x7f0b077e, 0x7f0b04f2);
+    private static final int SHUFFLE_ID = SamsungMusicCompat.id(0x7f0b07f8, 0x7f0b055b);
+    private static final int PREVIOUS_ID = SamsungMusicCompat.id(0x7f0b06e7, 0x7f0b0470);
+    private static final int PLAY_PAUSE_ID = SamsungMusicCompat.id(0x7f0b06c8, 0x7f0b045e);
+    private static final int NEXT_ID = SamsungMusicCompat.id(0x7f0b0664, 0x7f0b0409);
+    private static final int REPEAT_ID = SamsungMusicCompat.id(0x7f0b0727, 0x7f0b04b0);
 
     private static final WeakHashMap<ViewGroup, PlayerState> STATES = new WeakHashMap<>();
     private static PlayerState activeState;

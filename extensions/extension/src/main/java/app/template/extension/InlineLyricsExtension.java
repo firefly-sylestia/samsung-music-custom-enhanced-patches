@@ -71,15 +71,15 @@ public final class InlineLyricsExtension {
         new WeakHashMap<>();
     private static final WeakHashMap<ViewGroup, CardPositionObserver> POSITION_OBSERVERS =
         new WeakHashMap<>();
-    private static final int FULL_PLAYER_CONTENT_ROOT_VIEW_ID = 0x7f0b01ea;
-    private static final int LIST_BUTTON_VIEW_ID = 0x7f0b0572;
-    private static final int FAVORITE_BUTTON_VIEW_ID = 0x7f0b02ae;
-    private static final int ADD_TO_PLAYLIST_BUTTON_VIEW_ID = 0x7f0b008e;
-    private static final int ALBUM_VIEW_PAGER_VIEW_ID = 0x7f0b02fe;
-    private static final int ALBUM_TRANSITION_VIEW_ID = 0x7f0b00a6;
-    private static final int ARTIST_VIEW_ID = 0x7f0b00cd;
+    private static final int FULL_PLAYER_CONTENT_ROOT_VIEW_ID = SamsungMusicCompat.id(0x7f0b01ea, 0x7f0b01b7);
+    private static final int LIST_BUTTON_VIEW_ID = SamsungMusicCompat.id(0x7f0b0572, 0x7f0b032a);
+    private static final int FAVORITE_BUTTON_VIEW_ID = SamsungMusicCompat.id(0x7f0b02ae, 0x7f0b0270);
+    private static final int ADD_TO_PLAYLIST_BUTTON_VIEW_ID = SamsungMusicCompat.id(0x7f0b008e, 0x7f0b006a);
+    private static final int ALBUM_VIEW_PAGER_VIEW_ID = SamsungMusicCompat.id(0x7f0b02fe, 0x7f0b02b3);
+    private static final int ALBUM_TRANSITION_VIEW_ID = SamsungMusicCompat.id(0x7f0b00a6, 0x7f0b007e);
+    private static final int ARTIST_VIEW_ID = SamsungMusicCompat.id(0x7f0b00cd, 0x7f0b00ad);
     // Used only to measure the marquee title bounds; the title view is never translated.
-    private static final int PLAYER_TITLE_VIEW_ID = 0x7f0b08d1;
+    private static final int PLAYER_TITLE_VIEW_ID = SamsungMusicCompat.id(0x7f0b08d1, 0x7f0b062d);
     private static final int[] ACTION_ROW_ANCHOR_IDS = {
         LIST_BUTTON_VIEW_ID,
         FAVORITE_BUTTON_VIEW_ID,
@@ -142,6 +142,7 @@ public final class InlineLyricsExtension {
     private static int miniPlayerCornerRadiusDp = 18;
     private static boolean miniPlayerGlassEnabled = true;
     private static boolean fullPlayerCustomEnabled = true;
+    private static boolean libraryCustomEnabled = true;
     private static final WeakHashMap<View, GlassBackdropDrawable> GLASS_BACKDROPS = new WeakHashMap<>();
     private static final WeakHashMap<View, MiniPlayerGlassState> MINI_PLAYER_GLASS_STATES =
         new WeakHashMap<>();
@@ -1189,11 +1190,11 @@ public final class InlineLyricsExtension {
         final long generation = ++miniPlayerAttachGeneration;
 
         try {
-            Object albumController = readField(controller, "l");
+            Object albumController = readCompatField(controller, "l", "m");
             if (albumController != null) {
                 activeMiniPlayerAlbumController = new WeakReference<>(albumController);
             }
-            Object host = readField(controller, "j");
+            Object host = readCompatField(controller, "j", "k");
             if (host instanceof View) {
                 loadGlassSettings(((View) host).getContext());
             }
@@ -1211,7 +1212,7 @@ public final class InlineLyricsExtension {
             || activeMiniPlayerController.get() != controller) return;
 
         try {
-            Object miniPlayerObject = readField(controller, "j");
+            Object miniPlayerObject = readCompatField(controller, "j", "k");
             if (!(miniPlayerObject instanceof View)) {
                 if (attempt < 4) {
                     MAIN.postDelayed(
@@ -1381,7 +1382,7 @@ public final class InlineLyricsExtension {
             View miniPlayerView = activeMiniPlayerView.get();
             if (miniPlayerView == null) {
                 try {
-                    Object candidate = readField(controller, "j");
+                    Object candidate = readCompatField(controller, "j", "k");
                     if (candidate instanceof View) miniPlayerView = (View) candidate;
                 } catch (Exception error) {
                     Log.w(TAG, "Could not resolve Mini Player view during detach", error);
@@ -1427,7 +1428,7 @@ public final class InlineLyricsExtension {
         if (albumController == null) {
             Object controller = activeMiniPlayerController.get();
             if (controller == null) return null;
-            albumController = readField(controller, "l");
+            albumController = readCompatField(controller, "l", "m");
         }
         Object albumSwitcher = readField(albumController, "a");
         Object currentView = invoke(albumSwitcher, "getCurrentView", new Class<?>[]{});
@@ -1694,7 +1695,7 @@ public final class InlineLyricsExtension {
                 hideText(textView);
                 return;
             }
-            Object lyricsController = readField(fullPlayer, "r");
+            Object lyricsController = readCompatField(fullPlayer, "r", "s");
             Object positionHelper = readField(lyricsController, "p");
             Object timingModel = readField(positionHelper, "b");
             int lineIndex = ((Number) invoke(
@@ -1927,7 +1928,7 @@ public final class InlineLyricsExtension {
         Object controller = activeFullPlayerController.get();
         if (controller == null) return false;
         try {
-            Object lyricsController = readField(controller, "r");
+            Object lyricsController = readCompatField(controller, "r", "s");
             Object nativeView = readField(lyricsController, "g");
             if (!(nativeView instanceof View)) return false;
             View view = (View) nativeView;
@@ -2004,7 +2005,7 @@ public final class InlineLyricsExtension {
         }
 
         try {
-            Object lyricsController = readField(fullPlayer, "r");
+            Object lyricsController = readCompatField(fullPlayer, "r", "s");
             Object candidate = readField(lyricsController, "g");
             if (candidate instanceof View) {
                 lyricsPanelNativeView = (View) candidate;
@@ -2278,7 +2279,7 @@ public final class InlineLyricsExtension {
             }
 
             long positionMs = readPlayerPositionMs();
-            Object lyricsController = readField(fullPlayer, "r");
+            Object lyricsController = readCompatField(fullPlayer, "r", "s");
             Object positionHelper = readField(lyricsController, "p");
             Object timingModel = readField(positionHelper, "b");
             int activeModelIndex = ((Number) invoke(
@@ -2670,6 +2671,7 @@ public final class InlineLyricsExtension {
             prefs.getInt("glass_corner_radius", 18)));
         miniPlayerGlassEnabled = prefs.getBoolean("mini_player_glass_enabled", true);
         fullPlayerCustomEnabled = prefs.getBoolean("full_player_custom_enabled", true);
+        libraryCustomEnabled = prefs.getBoolean("library_custom_enabled", true);
         AuroraMeshDrawable.setGlobalMotionEnabled(
             prefs.getBoolean("aurora_motion_enabled", false)
         );
@@ -2687,6 +2689,14 @@ public final class InlineLyricsExtension {
         ).getBoolean("full_player_custom_enabled", true);
     }
 
+    /** Shared switch: false restores Samsung's original Library surfaces and title. */
+    public static boolean isLibraryCustomEnabled(Context context) {
+        if (context == null) return true;
+        return context.getSharedPreferences(
+            SETTINGS_PREFS, Context.MODE_PRIVATE
+        ).getBoolean("library_custom_enabled", true);
+    }
+
     /**
      * Samsung's bundled AndroidX Preference classes are obfuscated. For this exact
      * APK, PreferenceFragmentCompat stores its PreferenceScreen at q.b.g and the
@@ -2700,7 +2710,7 @@ public final class InlineLyricsExtension {
 
     private static void tryInstallSettingsEntry(Object fragment, Context context, int attempt) {
         try {
-            Object stateHolder = readField(fragment, "A0");
+            Object stateHolder = readCompatField(fragment, "A0", "b");
             Object screen = readField(stateHolder, "g");
             if (screen == null) {
                 retrySettingsInstall(fragment, context, attempt);
@@ -2708,28 +2718,28 @@ public final class InlineLyricsExtension {
             }
 
             Class<?> preferenceClass = Class.forName("androidx.preference.Preference");
-            Object category = invoke(
-                screen, "L", new Class<?>[]{CharSequence.class}, SETTINGS_CATEGORY_KEY
+            Object category = invokeCompat(
+                screen, "L", "H", new Class<?>[]{CharSequence.class}, SETTINGS_CATEGORY_KEY
             );
             if (category == null) {
                 Class<?> categoryClass = Class.forName("androidx.preference.PreferenceCategory");
                 category = categoryClass.getConstructor(Context.class).newInstance(context);
-                setField(category, "m", SETTINGS_CATEGORY_KEY);
+                setCompatField(category, "m", "l", SETTINGS_CATEGORY_KEY);
                 setField(category, "h", "Happy Man");
                 setField(category, "g", Integer.MAX_VALUE - 100);
-                invoke(screen, "K", new Class<?>[]{preferenceClass}, category);
+                invokeCompat(screen, "K", "G", new Class<?>[]{preferenceClass}, category);
             }
 
-            Object entry = invoke(
-                screen, "L", new Class<?>[]{CharSequence.class}, SETTINGS_ENTRY_KEY
+            Object entry = invokeCompat(
+                screen, "L", "H", new Class<?>[]{CharSequence.class}, SETTINGS_ENTRY_KEY
             );
             if (entry == null) {
                 entry = preferenceClass.getConstructor(Context.class).newInstance(context);
-                setField(entry, "m", SETTINGS_ENTRY_KEY);
+                setCompatField(entry, "m", "l", SETTINGS_ENTRY_KEY);
                 setField(entry, "h", "Appearance");
                 setField(entry, "i", "Adjust glass blur, tint, Mini Player radius and Aurora movement.");
                 setField(entry, "g", Integer.MAX_VALUE - 99);
-                invoke(category, "K", new Class<?>[]{preferenceClass}, entry);
+                invokeCompat(category, "K", "G", new Class<?>[]{preferenceClass}, entry);
             }
             Log.i(TAG, "Happy Man settings installed using obfuscated Preference APIs");
         } catch (Throwable error) {
@@ -2753,7 +2763,7 @@ public final class InlineLyricsExtension {
     public static boolean onPreferenceClicked(Object fragment, Object preference) {
         if (fragment == null || preference == null) return false;
         try {
-            Object key = readField(preference, "m");
+            Object key = readCompatField(preference, "m", "l");
             if (!SETTINGS_ENTRY_KEY.equals(key)) return false;
             Context context = (Context) readField(preference, "a");
             if (context == null) return false;
@@ -2776,6 +2786,7 @@ public final class InlineLyricsExtension {
         boolean savedAuroraMotion = stored.getBoolean("aurora_motion_enabled", false);
         boolean savedGlassEnabled = stored.getBoolean("mini_player_glass_enabled", true);
         boolean savedFullPlayerEnabled = stored.getBoolean("full_player_custom_enabled", true);
+        boolean savedLibraryEnabled = stored.getBoolean("library_custom_enabled", true);
 
         LinearLayout content = new LinearLayout(context);
         content.setOrientation(LinearLayout.VERTICAL);
@@ -2875,6 +2886,39 @@ public final class InlineLyricsExtension {
         );
         fullPlayerDescriptionParams.bottomMargin = dp(context, 10);
         content.addView(fullPlayerDescription, fullPlayerDescriptionParams);
+
+        LinearLayout libraryRow = new LinearLayout(context);
+        libraryRow.setOrientation(LinearLayout.HORIZONTAL);
+        libraryRow.setGravity(Gravity.CENTER_VERTICAL);
+        libraryRow.setPadding(0, dp(context, 4), 0, dp(context, 4));
+
+        TextView libraryLabel = new TextView(context);
+        libraryLabel.setText("Library customisation");
+        libraryLabel.setTextSize(14);
+        libraryLabel.setGravity(Gravity.CENTER_VERTICAL);
+        libraryRow.addView(libraryLabel, new LinearLayout.LayoutParams(
+            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
+        ));
+
+        Switch libraryToggle = new Switch(context);
+        libraryToggle.setChecked(savedLibraryEnabled);
+        libraryToggle.setContentDescription("Enable custom Library background and header");
+        libraryRow.addView(libraryToggle, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ));
+        content.addView(libraryRow, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ));
+
+        TextView libraryDescription = new TextView(context);
+        libraryDescription.setText("Turn off to restore Samsung's original Library background, tab style and toolbar title.");
+        libraryDescription.setTextSize(11);
+        libraryDescription.setAlpha(0.68f);
+        LinearLayout.LayoutParams libraryDescriptionParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        libraryDescriptionParams.bottomMargin = dp(context, 10);
+        content.addView(libraryDescription, libraryDescriptionParams);
 
         TextView blurLabel = new TextView(context);
         blurLabel.setText("Backdrop blur  •  " + savedBlur + " dp");
@@ -2995,7 +3039,8 @@ public final class InlineLyricsExtension {
             .setNegativeButton("Cancel", (d, which) ->
                 updateGlassSettings(
                     savedBlur, savedOpacity, savedCornerRadius,
-                    savedAuroraMotion, savedGlassEnabled, savedFullPlayerEnabled
+                    savedAuroraMotion, savedGlassEnabled, savedFullPlayerEnabled,
+                    savedLibraryEnabled
                 ))
             .setNeutralButton("Reset", null)
             .setPositiveButton("Save", (d, which) -> {
@@ -3005,6 +3050,7 @@ public final class InlineLyricsExtension {
                 boolean newAuroraMotion = motionToggle.isChecked();
                 boolean newGlassEnabled = glassToggle.isChecked();
                 boolean newFullPlayerEnabled = fullPlayerToggle.isChecked();
+                boolean newLibraryEnabled = libraryToggle.isChecked();
                 stored.edit()
                     .putInt("glass_blur_radius", newBlur)
                     .putInt("glass_opacity", newOpacity)
@@ -3012,10 +3058,11 @@ public final class InlineLyricsExtension {
                     .putBoolean("aurora_motion_enabled", newAuroraMotion)
                     .putBoolean("mini_player_glass_enabled", newGlassEnabled)
                     .putBoolean("full_player_custom_enabled", newFullPlayerEnabled)
+                    .putBoolean("library_custom_enabled", newLibraryEnabled)
                     .apply();
                 updateGlassSettings(
                     newBlur, newOpacity, newCornerRadius, newAuroraMotion,
-                    newGlassEnabled, newFullPlayerEnabled
+                    newGlassEnabled, newFullPlayerEnabled, newLibraryEnabled
                 );
             })
             .create();
@@ -3030,6 +3077,7 @@ public final class InlineLyricsExtension {
                     motionToggle.setChecked(false);
                     glassToggle.setChecked(true);
                     fullPlayerToggle.setChecked(true);
+                    libraryToggle.setChecked(true);
                 });
             }
         });
@@ -3118,11 +3166,26 @@ public final class InlineLyricsExtension {
         int blurRadiusDp, int opacityPercent, int cornerRadiusDp,
         boolean auroraMotionEnabled, boolean glassEnabled, boolean fullPlayerEnabled
     ) {
+        updateGlassSettings(
+            blurRadiusDp, opacityPercent, cornerRadiusDp, auroraMotionEnabled,
+            glassEnabled, fullPlayerEnabled, libraryCustomEnabled
+        );
+    }
+
+    /** Updates glass controls, Full Player, and Library customisation switches. */
+    public static void updateGlassSettings(
+        int blurRadiusDp, int opacityPercent, int cornerRadiusDp,
+        boolean auroraMotionEnabled, boolean glassEnabled, boolean fullPlayerEnabled,
+        boolean libraryEnabled
+    ) {
         glassBlurRadiusDp = Math.max(0, Math.min(40, blurRadiusDp));
         glassOpacityPercent = Math.max(0, Math.min(90, opacityPercent));
         miniPlayerCornerRadiusDp = Math.max(0, Math.min(28, cornerRadiusDp));
         miniPlayerGlassEnabled = glassEnabled;
         fullPlayerCustomEnabled = fullPlayerEnabled;
+        libraryCustomEnabled = libraryEnabled;
+        LibraryThemeRefinementExtension.setEnabled(libraryEnabled);
+        LibraryHeaderCustomizationExtension.setEnabled(libraryEnabled);
         FullPlayerReplacementExtension.setEnabled(fullPlayerEnabled);
         FullPlayerLayoutRefinementExtension.setEnabled(fullPlayerEnabled);
         NowPlayingRefinementExtension.setEnabled(fullPlayerEnabled);
@@ -3346,6 +3409,27 @@ public final class InlineLyricsExtension {
         long value = ((Number) position).longValue();
         latestPlayerPositionMs = value;
         return value;
+    }
+
+    private static Object readCompatField(Object target, String newName, String oldName)
+        throws Exception {
+        return readField(target, SamsungMusicCompat.isLegacy() ? oldName : newName);
+    }
+
+    private static void setCompatField(
+        Object target, String newName, String oldName, Object value
+    ) throws Exception {
+        setField(target, SamsungMusicCompat.isLegacy() ? oldName : newName, value);
+    }
+
+    private static Object invokeCompat(
+        Object target, String newName, String oldName,
+        Class<?>[] parameterTypes, Object... args
+    ) throws Exception {
+        return invoke(
+            target, SamsungMusicCompat.isLegacy() ? oldName : newName,
+            parameterTypes, args
+        );
     }
 
     private static Object invoke(Object target, String name, Class<?>[] parameterTypes, Object... args)

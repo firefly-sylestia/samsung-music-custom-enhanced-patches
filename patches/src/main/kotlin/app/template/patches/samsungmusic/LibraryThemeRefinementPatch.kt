@@ -72,7 +72,8 @@ val libraryThemeRefinementPatch = patch(
 
         // Turn Samsung's new full-screen Add to Playlist activity into a floating
         // One UI dialog before the Activity creates its window.
-        AddToActivityCreateFingerprint.method.addInstructions(
+        // 16.2.46.0 has no matching class; skip this optional refinement there.
+        AddToActivityCreateFingerprint.methodOrNull?.addInstructions(
             0,
             "invoke-static { p0 }, $LIBRARY_THEME_EXTENSION->prepareAddToDialog(Ljava/lang/Object;)V"
         )

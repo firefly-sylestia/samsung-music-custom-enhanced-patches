@@ -45,13 +45,26 @@ public final class LibraryHeaderCustomizationExtension {
     private static final String PREF_CUSTOM_NAME = "library_header_custom_name";
 
     private static final WeakHashMap<Activity, String> APPLIED_TITLES = new WeakHashMap<>();
+    private static volatile boolean enabled = true;
+    private static WeakReference<Object> lastFragment = new WeakReference<>(null);
 
     private LibraryHeaderCustomizationExtension() {
     }
 
     /** Called from the My Music fragment's native tab setup. */
     public static void onMyMusicSetup(Object fragment) {
+        if (!enabled) return;
         scheduleApply(fragment);
+    }
+
+    /** Stops Library title customisation and restores the original app title. */
+    public static void setEnabled(boolean value) {
+        enabled = value;
+        if (value) return;
+        MAIN.post(() -> {
+            Object fragment = lastFragment.get();
+            if (fragment != null) restoreOriginalTitle(fragment);
+        });
     }
 
     /** Re-apply after Samsung's native Fragment/Activity resume processing. */
@@ -78,7 +91,8 @@ public final class LibraryHeaderCustomizationExtension {
     }
 
     private static void scheduleApply(Object fragment) {
-        if (!isMyMusicFragment(fragment)) return;
+        if (!enabled || !isMyMusicFragment(fragment)) return;
+        lastFragment = new WeakReference<>(fragment);
         WeakReference<Object> weakFragment = new WeakReference<>(fragment);
         MAIN.postDelayed(() -> applyCustomTitleIfVisible(weakFragment.get()), 80L);
         MAIN.postDelayed(() -> applyCustomTitleIfVisible(weakFragment.get()), 280L);
@@ -87,10 +101,14 @@ public final class LibraryHeaderCustomizationExtension {
     }
 
     private static void applyCustomTitleIfVisible(Object fragment) {
-        if (!isMyMusicFragment(fragment) || !isFragmentVisible(fragment)) return;
+        if (!enabled || !isMyMusicFragment(fragment) || !isFragmentVisible(fragment)) return;
 
         Activity activity = getFragmentActivity(fragment);
         if (activity == null) return;
+        if (!InlineLyricsExtension.isLibraryCustomEnabled(activity)) {
+            restoreOriginalTitle(fragment);
+            return;
+        }
 
         String customName = activity.getSharedPreferences(
             SETTINGS_PREFS, Context.MODE_PRIVATE
@@ -247,7 +265,7 @@ public final class LibraryHeaderCustomizationExtension {
         Object fragment, Context context, int attempt
     ) {
         try {
-            Object stateHolder = readObfuscatedField(fragment, "A0");
+            Object stateHolder = readCompatField(fragment, "A0", "b");
             Object screen = readObfuscatedField(stateHolder, "g");
             if (screen == null) {
                 retrySettingsInstall(fragment, context, attempt);
@@ -255,33 +273,33 @@ public final class LibraryHeaderCustomizationExtension {
             }
 
             Class<?> preferenceClass = Class.forName("androidx.preference.Preference");
-            Object category = invokePreferenceMethod(
-                screen, "L", new Class<?>[] { CharSequence.class }, SETTINGS_CATEGORY_KEY
+            Object category = invokeCompatPreferenceMethod(
+                screen, "L", "H", new Class<?>[] { CharSequence.class }, SETTINGS_CATEGORY_KEY
             );
 
             if (category == null) {
                 Class<?> categoryClass = Class.forName("androidx.preference.PreferenceCategory");
                 category = categoryClass.getConstructor(Context.class).newInstance(context);
-                writeObfuscatedField(category, "m", SETTINGS_CATEGORY_KEY);
+                writeCompatField(category, "m", "l", SETTINGS_CATEGORY_KEY);
                 writeObfuscatedField(category, "h", "Happy Man");
                 writeObfuscatedField(category, "g", Integer.MAX_VALUE - 100);
-                invokePreferenceMethod(
-                    screen, "K", new Class<?>[] { preferenceClass }, category
+                invokeCompatPreferenceMethod(
+                    screen, "K", "G", new Class<?>[] { preferenceClass }, category
                 );
             }
 
-            Object entry = invokePreferenceMethod(
-                screen, "L", new Class<?>[] { CharSequence.class }, SETTINGS_ENTRY_KEY
+            Object entry = invokeCompatPreferenceMethod(
+                screen, "L", "H", new Class<?>[] { CharSequence.class }, SETTINGS_ENTRY_KEY
             );
             if (entry == null) {
                 entry = preferenceClass.getConstructor(Context.class).newInstance(context);
-                writeObfuscatedField(entry, "m", SETTINGS_ENTRY_KEY);
+                writeCompatField(entry, "m", "l", SETTINGS_ENTRY_KEY);
                 writeObfuscatedField(entry, "h", "Library Header Name");
                 writeObfuscatedField(entry, "i",
                     "Set a custom name for the Library toolbar. Leave it empty to keep Samsung Music.");
                 writeObfuscatedField(entry, "g", Integer.MAX_VALUE - 97);
-                invokePreferenceMethod(
-                    category, "K", new Class<?>[] { preferenceClass }, entry
+                invokeCompatPreferenceMethod(
+                    category, "K", "G", new Class<?>[] { preferenceClass }, entry
                 );
             }
 
@@ -309,7 +327,7 @@ public final class LibraryHeaderCustomizationExtension {
     public static boolean onPreferenceClicked(Object fragment, Object preference) {
         if (fragment == null || preference == null) return false;
         try {
-            Object key = readObfuscatedField(preference, "m");
+            Object key = readCompatField(preference, "m", "l");
             if (!SETTINGS_ENTRY_KEY.equals(key)) return false;
 
             Context context = (Context) readObfuscatedField(preference, "a");
@@ -414,6 +432,31 @@ public final class LibraryHeaderCustomizationExtension {
 
     private static int dp(Context context, int value) {
         return Math.round(value * context.getResources().getDisplayMetrics().density);
+    }
+
+    private static Object readCompatField(Object receiver, String newName, String oldName)
+        throws Exception {
+        return readObfuscatedField(
+            receiver, SamsungMusicCompat.isLegacy() ? oldName : newName
+        );
+    }
+
+    private static void writeCompatField(
+        Object receiver, String newName, String oldName, Object value
+    ) throws Exception {
+        writeObfuscatedField(
+            receiver, SamsungMusicCompat.isLegacy() ? oldName : newName, value
+        );
+    }
+
+    private static Object invokeCompatPreferenceMethod(
+        Object receiver, String newName, String oldName,
+        Class<?>[] parameterTypes, Object... args
+    ) throws Exception {
+        return invokePreferenceMethod(
+            receiver, SamsungMusicCompat.isLegacy() ? oldName : newName,
+            parameterTypes, args
+        );
     }
 
     private static Object readObfuscatedField(Object receiver, String name) throws Exception {

@@ -248,3 +248,13 @@ The integrated visual candidate continues to use the verified My Music host and 
 - UI note: 16.2.47.3 uses a One UI 9.5 redesign. Full Player is now `ui.player.fullplayer.p`; Mini Player is `ui.player.miniplayer.d`; lyrics are `ui.player.lyrics.k` with position helper `ui.player.lyrics.s`; settings is `ui.settings.A`; My Music is `ui.mymusic.MyMusicFragment` (TabLayout + ViewPager2).
 - Fingerprints and extension resource IDs were migrated by exact class/method/string and resource-name lookup. Re-verify on a device after the GitHub Actions build.
 - 16.2.47.3 bundles a newer AndroidX Preference library: the Preference key field is now `androidx.preference.Preference.m` (was `l`), `PreferenceFragmentCompat` screen holder is now `androidx.preference.r.A0` (was `b`), and `PreferenceGroup` find/add methods are now `L(CharSequence)` and `K(Preference)` (were `H` and `G`). The extension settings entries use these mapped names.
+
+## Dual-version support — 16.2.46.0 and 16.2.47.3
+
+The same patch bundle now accepts both verified APKs. Version-specific values were checked against `SamsungMusic-16.2.46.0.apk` and `SamsungMusic-16.2.47.3.apk`.
+
+- Fingerprints use one broad `Lcom/samsung/android/app/music/` defining-class prefix plus an exact `custom` predicate for each version's class, method, return type, and parameters. The old version's original names are kept from commit `f0fa3c0`; both variants were confirmed in the DEX files.
+- Runtime ID constants use `SamsungMusicCompat.id(newId, oldId)`. Version detection tests `ui.player.fullplayer.p` (new) and `player.fullplayer.k` (old); no Context is needed during static initialization.
+- Reflection field fallbacks: Full Player album controller `l`/`m`, Mini Player `j`/`k`, lyrics controller `r`/`s`; Preference screen holder `A0`/`b`; Preference key `m`/`l`; PreferenceGroup methods `L`/`K` versus `H`/`G`.
+- `AddToActivity` exists only in 16.2.47.3. Its hook uses `methodOrNull`, so 16.2.46.0 keeps Samsung's native Add to Playlist screen.
+- Library customization and Full Player redesign each have an independent Happy Man switch. Turning either off restores Samsung's original surfaces instead of requiring a new APK or patch rebuild.

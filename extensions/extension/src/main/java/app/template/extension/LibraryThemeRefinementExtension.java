@@ -66,15 +66,15 @@ public final class LibraryThemeRefinementExtension {
         new WeakReference<>(null);
     private static long miniPlayerArtworkGeneration;
 
-    private static final int TOOLBAR_ID = 0x7f0b08ec;
-    // Exact IDs resolved from resources.arsc for Samsung Music 16.2.47.3.
-    private static final int MENU_LAUNCH_SEARCH_ID = 0x7f0b05f7;
-    private static final int MENU_LAUNCH_SETTING_ID = 0x7f0b05f8;
-    private static final int VIEW_PAGER_ID = 0x7f0b092b;
-    private static final int TAB_LAYOUT_ID = 0x7f0b0886;
-    private static final int TAB_TEXT_ID = 0;
-    private static final int ITEM_VIEW_ID = 0x7f0b0555;
-    private static final int THUMBNAIL_ID = 0x7f0b08b9;
+    private static final int TOOLBAR_ID = SamsungMusicCompat.id(0x7f0b08ec, 0x7f0b0648);
+    // IDs resolved from resources.arsc for Samsung Music 16.2.47.3 and 16.2.46.0.
+    private static final int MENU_LAUNCH_SEARCH_ID = SamsungMusicCompat.id(0x7f0b05f7, 0x7f0b039b);
+    private static final int MENU_LAUNCH_SETTING_ID = SamsungMusicCompat.id(0x7f0b05f8, 0x7f0b039c);
+    private static final int VIEW_PAGER_ID = SamsungMusicCompat.id(0x7f0b092b, 0x7f0b067a);
+    private static final int TAB_LAYOUT_ID = SamsungMusicCompat.id(0x7f0b0886, 0x7f0b05dc);
+    private static final int TAB_TEXT_ID = SamsungMusicCompat.id(0, 0x7f0b05dd);
+    private static final int ITEM_VIEW_ID = SamsungMusicCompat.id(0x7f0b0555, 0x7f0b0310);
+    private static final int THUMBNAIL_ID = SamsungMusicCompat.id(0x7f0b08b9, 0x7f0b060f);
 
     private static final int LIST_ARTWORK_RADIUS_DP = 8;
     private static final int GRID_ARTWORK_RADIUS_DP = 12;
@@ -105,6 +105,7 @@ public final class LibraryThemeRefinementExtension {
     private static final int MATTE_DIVIDER_COLOR = Color.rgb(34, 42, 53);
 
     private static final WeakHashMap<ViewGroup, LibraryState> STATES = new WeakHashMap<>();
+    private static volatile boolean enabled = true;
     private static final WeakHashMap<ViewGroup, RootAttachListener> ROOT_LISTENERS =
         new WeakHashMap<>();
 
@@ -302,6 +303,7 @@ public final class LibraryThemeRefinementExtension {
     public static void attach(View rootView) {
         if (rootView == null || !(rootView instanceof ViewGroup)) return;
         ViewGroup root = (ViewGroup) rootView;
+        if (!enabled || !InlineLyricsExtension.isLibraryCustomEnabled(root.getContext())) return;
 
         if (Looper.myLooper() != Looper.getMainLooper()) {
             MAIN.post(() -> attach(root));
@@ -352,7 +354,7 @@ public final class LibraryThemeRefinementExtension {
     }
 
     private static void refreshAttachedContent(LibraryState state) {
-        if (state == null || !state.active) return;
+        if (state == null || !state.active || !enabled) return;
         ViewGroup root = state.root.get();
         if (root == null || !root.isAttachedToWindow()) return;
 
@@ -420,7 +422,7 @@ public final class LibraryThemeRefinementExtension {
         if (controller == null) return;
         MAIN.postDelayed(() -> {
             try {
-                Object albumController = readObfuscatedField(controller, "l");
+                Object albumController = readCompatField(controller, "l", "m");
                 if (albumController != null) onMiniPlayerAlbumUpdated(albumController);
             } catch (Throwable error) {
                 Log.w(TAG, "Could not resolve current Mini Player album source", error);
@@ -1222,7 +1224,10 @@ public final class LibraryThemeRefinementExtension {
             }
         }
 
-        if (fillsPage && !foundFullPageChild) {
+        // Apply to every full-page layer, not only the leaf. Samsung 16.2.47.3
+        // nests another full-page container under an opaque page root; styling
+        // only the leaf left the root opaque and hid the Aurora background.
+        if (fillsPage) {
             applyTranslucentPageSurface(state, view);
         }
     }
@@ -1665,6 +1670,17 @@ public final class LibraryThemeRefinementExtension {
         }
     }
 
+    /** Stops all Library customisation and restores every changed surface. */
+    public static void setEnabled(boolean value) {
+        enabled = value;
+        if (value) return;
+        MAIN.post(() -> {
+            for (ViewGroup root : new ArrayList<>(STATES.keySet())) {
+                detach(root);
+            }
+        });
+    }
+
     /** Restores every extension-owned change when the My Music page leaves the screen. */
     public static void detach(View rootView) {
         if (rootView == null || !(rootView instanceof ViewGroup)) return;
@@ -2085,7 +2101,7 @@ public final class LibraryThemeRefinementExtension {
         Object fragment, Context context, int attempt
     ) {
         try {
-            Object stateHolder = readObfuscatedField(fragment, "A0");
+            Object stateHolder = readCompatField(fragment, "A0", "b");
             Object screen = readObfuscatedField(stateHolder, "g");
             if (screen == null) {
                 retryThemeSettingsInstall(fragment, context, attempt);
@@ -2093,32 +2109,32 @@ public final class LibraryThemeRefinementExtension {
             }
 
             Class<?> preferenceClass = Class.forName("androidx.preference.Preference");
-            Object category = invokePreferenceMethod(
-                screen, "L", new Class<?>[] { CharSequence.class }, SETTINGS_CATEGORY_KEY
+            Object category = invokeCompatPreferenceMethod(
+                screen, "L", "H", new Class<?>[] { CharSequence.class }, SETTINGS_CATEGORY_KEY
             );
             if (category == null) {
                 Class<?> categoryClass = Class.forName("androidx.preference.PreferenceCategory");
                 category = categoryClass.getConstructor(Context.class).newInstance(context);
-                writeObfuscatedField(category, "m", SETTINGS_CATEGORY_KEY);
+                writeCompatField(category, "m", "l", SETTINGS_CATEGORY_KEY);
                 writeObfuscatedField(category, "h", "Happy Man");
                 writeObfuscatedField(category, "g", Integer.MAX_VALUE - 100);
-                invokePreferenceMethod(
-                    screen, "K", new Class<?>[] { preferenceClass }, category
+                invokeCompatPreferenceMethod(
+                    screen, "K", "G", new Class<?>[] { preferenceClass }, category
                 );
             }
 
-            Object entry = invokePreferenceMethod(
-                screen, "L", new Class<?>[] { CharSequence.class }, THEME_SETTINGS_ENTRY_KEY
+            Object entry = invokeCompatPreferenceMethod(
+                screen, "L", "H", new Class<?>[] { CharSequence.class }, THEME_SETTINGS_ENTRY_KEY
             );
             if (entry == null) {
                 entry = preferenceClass.getConstructor(Context.class).newInstance(context);
-                writeObfuscatedField(entry, "m", THEME_SETTINGS_ENTRY_KEY);
+                writeCompatField(entry, "m", "l", THEME_SETTINGS_ENTRY_KEY);
                 writeObfuscatedField(entry, "h", "Theme");
                 writeObfuscatedField(entry, "i",
                     "Choose a calm matte surface for Tracks, Playlists, Albums and Artists.");
                 writeObfuscatedField(entry, "g", Integer.MAX_VALUE - 98);
-                invokePreferenceMethod(
-                    category, "K", new Class<?>[] { preferenceClass }, entry
+                invokeCompatPreferenceMethod(
+                    category, "K", "G", new Class<?>[] { preferenceClass }, entry
                 );
             }
             Log.i(TAG, "Happy Man Theme preference installed");
@@ -2145,7 +2161,7 @@ public final class LibraryThemeRefinementExtension {
     public static boolean onThemePreferenceClicked(Object fragment, Object preference) {
         if (fragment == null || preference == null) return false;
         try {
-            Object key = readObfuscatedField(preference, "m");
+            Object key = readCompatField(preference, "m", "l");
             if (!THEME_SETTINGS_ENTRY_KEY.equals(key)) return false;
             Context context = (Context) readObfuscatedField(preference, "a");
             if (context == null) return false;
@@ -2276,8 +2292,14 @@ public final class LibraryThemeRefinementExtension {
             Log.w(TAG, "Could not switch AddToActivity to a dialog theme", error);
             return;
         }
-        MAIN.postDelayed(() -> styleAddToWindow(activity), 80L);
-        MAIN.postDelayed(() -> styleAddToWindow(activity), 260L);
+        // Apply the floating bounds before super.onCreate() creates and measures
+        // the Activity decor. Applying them only after the first frame leaves the
+        // full-screen window visible for a moment and looks like a new screen.
+        styleAddToWindow(activity);
+        MAIN.postDelayed(() -> styleAddToWindow(activity), 40L);
+        MAIN.postDelayed(() -> styleAddToWindow(activity), 160L);
+        MAIN.postDelayed(() -> styleAddToWindow(activity), 420L);
+        MAIN.postDelayed(() -> styleAddToWindow(activity), 900L);
     }
 
     private static void styleAddToWindow(Activity activity) {
@@ -2292,16 +2314,21 @@ public final class LibraryThemeRefinementExtension {
         panel.setColor(surface);
         panel.setCornerRadius(dp(activity, 28));
         window.setBackgroundDrawable(panel);
+        window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN);
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND);
         android.view.WindowManager.LayoutParams attrs = window.getAttributes();
         attrs.dimAmount = 0.55f;
         attrs.gravity = android.view.Gravity.CENTER;
-        window.setAttributes(attrs);
         int screenWidth = activity.getResources().getDisplayMetrics().widthPixels;
         int screenHeight = activity.getResources().getDisplayMetrics().heightPixels;
         int width = Math.min(Math.round(screenWidth * 0.92f), dp(activity, 520));
         int height = Math.min(Math.round(screenHeight * 0.68f), dp(activity, 620));
+        attrs.width = width;
+        attrs.height = height;
+        window.setAttributes(attrs);
         window.setLayout(width, height);
+        View decor = window.getDecorView();
+        if (decor != null) decor.setBackgroundColor(Color.TRANSPARENT);
         View content = activity.findViewById(android.R.id.content);
         if (content instanceof ViewGroup) {
             ((ViewGroup) content).setBackgroundColor(Color.TRANSPARENT);
@@ -2366,6 +2393,31 @@ public final class LibraryThemeRefinementExtension {
             current = next;
         }
         return null;
+    }
+
+    private static Object readCompatField(Object receiver, String newName, String oldName)
+        throws Exception {
+        return readObfuscatedField(
+            receiver, SamsungMusicCompat.isLegacy() ? oldName : newName
+        );
+    }
+
+    private static void writeCompatField(
+        Object receiver, String newName, String oldName, Object value
+    ) throws Exception {
+        writeObfuscatedField(
+            receiver, SamsungMusicCompat.isLegacy() ? oldName : newName, value
+        );
+    }
+
+    private static Object invokeCompatPreferenceMethod(
+        Object receiver, String newName, String oldName,
+        Class<?>[] parameterTypes, Object... args
+    ) throws Exception {
+        return invokePreferenceMethod(
+            receiver, SamsungMusicCompat.isLegacy() ? oldName : newName,
+            parameterTypes, args
+        );
     }
 
     private static Object readObfuscatedField(Object receiver, String name) throws Exception {
