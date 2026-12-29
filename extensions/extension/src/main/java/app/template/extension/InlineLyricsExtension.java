@@ -141,6 +141,7 @@ public final class InlineLyricsExtension {
     // 0dp keeps the Mini Player rectangular; higher values round its outer surface.
     private static int miniPlayerCornerRadiusDp = 18;
     private static boolean miniPlayerGlassEnabled = true;
+    private static boolean fullPlayerCustomEnabled = true;
     private static final WeakHashMap<View, GlassBackdropDrawable> GLASS_BACKDROPS = new WeakHashMap<>();
     private static final WeakHashMap<View, MiniPlayerGlassState> MINI_PLAYER_GLASS_STATES =
         new WeakHashMap<>();
@@ -597,6 +598,10 @@ public final class InlineLyricsExtension {
         fullPlayerSceneHostRef = new WeakReference<>(sceneHost);
         fullPlayerSceneActive = true;
         loadGlassSettings(sceneHost.getContext());
+        if (!fullPlayerCustomEnabled) {
+            Log.i(TAG, "Full Player redesign disabled in Happy Man settings; skipping inline lyrics");
+            return;
+        }
 
         Runnable resolve = () ->
             resolveFullPlayerContentRoot(controller, sceneHost, requestGeneration, 0);
@@ -685,7 +690,7 @@ public final class InlineLyricsExtension {
         }
 
         Object controller = activeFullPlayerController.get();
-        if (!fullPlayerSceneActive
+        if (!fullPlayerSceneActive || !fullPlayerCustomEnabled
             || controller == null || fullPlayerRootRef.get() != root) return;
 
         // Register before checking measurement so an initially detached scene can
@@ -783,8 +788,7 @@ public final class InlineLyricsExtension {
      */
     private static boolean isFullPlayerReady(ViewGroup root) {
         if (root == null || !root.isAttachedToWindow()
-            || root.getWidth() <= 0 || root.getHeight() <= 0
-            || root.getPaddingTop() > 0) return false;
+            || root.getWidth() <= 0 || root.getHeight() <= 0) return false;
 
         int screenHeight = root.getResources().getDisplayMetrics().heightPixels;
         if (screenHeight <= 0
@@ -2665,6 +2669,7 @@ public final class InlineLyricsExtension {
         miniPlayerCornerRadiusDp = Math.max(0, Math.min(28,
             prefs.getInt("glass_corner_radius", 18)));
         miniPlayerGlassEnabled = prefs.getBoolean("mini_player_glass_enabled", true);
+        fullPlayerCustomEnabled = prefs.getBoolean("full_player_custom_enabled", true);
         AuroraMeshDrawable.setGlobalMotionEnabled(
             prefs.getBoolean("aurora_motion_enabled", false)
         );
@@ -2673,6 +2678,14 @@ public final class InlineLyricsExtension {
     private static final String SETTINGS_CATEGORY_KEY = "happy_man_category";
     private static final String SETTINGS_ENTRY_KEY = "happy_man_patches";
     private static final String SETTINGS_PREFS = "happyman_patches";
+
+    /** Shared switch: false restores Samsung's original Full Player. */
+    public static boolean isFullPlayerCustomEnabled(Context context) {
+        if (context == null) return true;
+        return context.getSharedPreferences(
+            SETTINGS_PREFS, Context.MODE_PRIVATE
+        ).getBoolean("full_player_custom_enabled", true);
+    }
 
     /**
      * Samsung's bundled AndroidX Preference classes are obfuscated. For this exact
@@ -2762,6 +2775,7 @@ public final class InlineLyricsExtension {
             stored.getInt("glass_corner_radius", 18)));
         boolean savedAuroraMotion = stored.getBoolean("aurora_motion_enabled", false);
         boolean savedGlassEnabled = stored.getBoolean("mini_player_glass_enabled", true);
+        boolean savedFullPlayerEnabled = stored.getBoolean("full_player_custom_enabled", true);
 
         LinearLayout content = new LinearLayout(context);
         content.setOrientation(LinearLayout.VERTICAL);
@@ -2769,9 +2783,9 @@ public final class InlineLyricsExtension {
         content.setPadding(horizontalPadding, dp(context, 14), horizontalPadding, dp(context, 8));
 
         TextView heading = new TextView(context);
-        heading.setText("Glass appearance");
-        heading.setTextSize(19);
-        heading.setTypeface(heading.getTypeface(), Typeface.BOLD);
+        heading.setText("Appearance");
+        heading.setTextSize(20);
+        heading.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         content.addView(heading, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         ));
@@ -2828,6 +2842,39 @@ public final class InlineLyricsExtension {
         );
         glassDescriptionParams.bottomMargin = dp(context, 10);
         content.addView(glassDescription, glassDescriptionParams);
+
+        LinearLayout fullPlayerRow = new LinearLayout(context);
+        fullPlayerRow.setOrientation(LinearLayout.HORIZONTAL);
+        fullPlayerRow.setGravity(Gravity.CENTER_VERTICAL);
+        fullPlayerRow.setPadding(0, dp(context, 4), 0, dp(context, 4));
+
+        TextView fullPlayerLabel = new TextView(context);
+        fullPlayerLabel.setText("Full Player redesign");
+        fullPlayerLabel.setTextSize(14);
+        fullPlayerLabel.setGravity(Gravity.CENTER_VERTICAL);
+        fullPlayerRow.addView(fullPlayerLabel, new LinearLayout.LayoutParams(
+            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
+        ));
+
+        Switch fullPlayerToggle = new Switch(context);
+        fullPlayerToggle.setChecked(savedFullPlayerEnabled);
+        fullPlayerToggle.setContentDescription("Enable custom Full Player redesign");
+        fullPlayerRow.addView(fullPlayerToggle, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ));
+        content.addView(fullPlayerRow, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ));
+
+        TextView fullPlayerDescription = new TextView(context);
+        fullPlayerDescription.setText("Turn off to use Samsung Music's original Full Player. Mini Player glass and the Library theme stay independent.");
+        fullPlayerDescription.setTextSize(11);
+        fullPlayerDescription.setAlpha(0.68f);
+        LinearLayout.LayoutParams fullPlayerDescriptionParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        fullPlayerDescriptionParams.bottomMargin = dp(context, 10);
+        content.addView(fullPlayerDescription, fullPlayerDescriptionParams);
 
         TextView blurLabel = new TextView(context);
         blurLabel.setText("Backdrop blur  •  " + savedBlur + " dp");
@@ -2948,7 +2995,7 @@ public final class InlineLyricsExtension {
             .setNegativeButton("Cancel", (d, which) ->
                 updateGlassSettings(
                     savedBlur, savedOpacity, savedCornerRadius,
-                    savedAuroraMotion, savedGlassEnabled
+                    savedAuroraMotion, savedGlassEnabled, savedFullPlayerEnabled
                 ))
             .setNeutralButton("Reset", null)
             .setPositiveButton("Save", (d, which) -> {
@@ -2957,19 +3004,23 @@ public final class InlineLyricsExtension {
                 int newCornerRadius = cornerRadius.getProgress();
                 boolean newAuroraMotion = motionToggle.isChecked();
                 boolean newGlassEnabled = glassToggle.isChecked();
+                boolean newFullPlayerEnabled = fullPlayerToggle.isChecked();
                 stored.edit()
                     .putInt("glass_blur_radius", newBlur)
                     .putInt("glass_opacity", newOpacity)
                     .putInt("glass_corner_radius", newCornerRadius)
                     .putBoolean("aurora_motion_enabled", newAuroraMotion)
                     .putBoolean("mini_player_glass_enabled", newGlassEnabled)
+                    .putBoolean("full_player_custom_enabled", newFullPlayerEnabled)
                     .apply();
                 updateGlassSettings(
-                    newBlur, newOpacity, newCornerRadius, newAuroraMotion, newGlassEnabled
+                    newBlur, newOpacity, newCornerRadius, newAuroraMotion,
+                    newGlassEnabled, newFullPlayerEnabled
                 );
             })
             .create();
         dialog.setOnShowListener(ignored -> {
+            applyOneUiDialogStyle(dialog, context);
             android.widget.Button reset = dialog.getButton(AlertDialog.BUTTON_NEUTRAL);
             if (reset != null) {
                 reset.setOnClickListener(view -> {
@@ -2978,10 +3029,49 @@ public final class InlineLyricsExtension {
                     cornerRadius.setProgress(18);
                     motionToggle.setChecked(false);
                     glassToggle.setChecked(true);
+                    fullPlayerToggle.setChecked(true);
                 });
             }
         });
         dialog.show();
+    }
+
+    /**
+     * Gives Happy Man dialogs the calm centered One UI panel shape instead of
+     * the stock bottom-drawer look, while keeping the native dialog buttons.
+     */
+    static void applyOneUiDialogStyle(AlertDialog dialog, Context context) {
+        if (dialog == null || dialog.getWindow() == null || context == null) return;
+        android.view.Window window = dialog.getWindow();
+        boolean night = (context.getResources().getConfiguration().uiMode
+            & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+            == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+        int surface = night ? Color.rgb(28, 28, 30) : Color.WHITE;
+        android.graphics.drawable.GradientDrawable panel =
+            new android.graphics.drawable.GradientDrawable();
+        panel.setColor(surface);
+        panel.setCornerRadius(dp(context, 26));
+        window.setBackgroundDrawable(panel);
+        window.setGravity(Gravity.CENTER);
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+        android.view.WindowManager.LayoutParams attrs = window.getAttributes();
+        attrs.gravity = Gravity.CENTER;
+        attrs.dimAmount = 0.62f;
+        attrs.width = Math.min(
+            Math.round(context.getResources().getDisplayMetrics().widthPixels * 0.90f),
+            dp(context, 520)
+        );
+        attrs.height = android.view.WindowManager.LayoutParams.WRAP_CONTENT;
+        window.setAttributes(attrs);
+        for (int buttonId : new int[] {AlertDialog.BUTTON_POSITIVE,
+            AlertDialog.BUTTON_NEGATIVE, AlertDialog.BUTTON_NEUTRAL}) {
+            android.widget.Button button = dialog.getButton(buttonId);
+            if (button != null) {
+                button.setAllCaps(false);
+                button.setTextSize(14.5f);
+                button.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            }
+        }
     }
 
     /** Called by the Happy Man Patches settings page when the user confirms the sliders. */
@@ -3017,10 +3107,34 @@ public final class InlineLyricsExtension {
         int blurRadiusDp, int opacityPercent, int cornerRadiusDp,
         boolean auroraMotionEnabled, boolean glassEnabled
     ) {
+        updateGlassSettings(
+            blurRadiusDp, opacityPercent, cornerRadiusDp,
+            auroraMotionEnabled, glassEnabled, fullPlayerCustomEnabled
+        );
+    }
+
+    /** Updates glass controls and the independent Full Player redesign switch. */
+    public static void updateGlassSettings(
+        int blurRadiusDp, int opacityPercent, int cornerRadiusDp,
+        boolean auroraMotionEnabled, boolean glassEnabled, boolean fullPlayerEnabled
+    ) {
         glassBlurRadiusDp = Math.max(0, Math.min(40, blurRadiusDp));
         glassOpacityPercent = Math.max(0, Math.min(90, opacityPercent));
         miniPlayerCornerRadiusDp = Math.max(0, Math.min(28, cornerRadiusDp));
         miniPlayerGlassEnabled = glassEnabled;
+        fullPlayerCustomEnabled = fullPlayerEnabled;
+        FullPlayerReplacementExtension.setEnabled(fullPlayerEnabled);
+        FullPlayerLayoutRefinementExtension.setEnabled(fullPlayerEnabled);
+        NowPlayingRefinementExtension.setEnabled(fullPlayerEnabled);
+        if (!fullPlayerEnabled) {
+            dismissLyricsPanel();
+            ViewGroup fullRoot = fullPlayerRootRef.get();
+            if (fullRoot != null) {
+                removeRootAttachListener(fullRoot);
+                detach(fullRoot);
+            }
+            fullPlayerRootRef.clear();
+        }
         AuroraMeshDrawable.setGlobalMotionEnabled(auroraMotionEnabled);
 
         synchronized (GLASS_BACKDROPS) {

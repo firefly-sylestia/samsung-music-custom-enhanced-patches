@@ -76,6 +76,7 @@ public final class FullPlayerLayoutRefinementExtension {
     /** Called at the beginning of Samsung's Full Player scene setup. */
     public static void attachAfter(Object controller, ViewGroup sceneHost) {
         if (controller == null || sceneHost == null) return;
+        if (!InlineLyricsExtension.isFullPlayerCustomEnabled(sceneHost.getContext())) return;
         final long generation = ++attachGeneration;
         MAIN.post(() -> resolveAndAttach(controller, sceneHost, generation, 0));
     }
@@ -401,6 +402,15 @@ public final class FullPlayerLayoutRefinementExtension {
                 }
             }
             if (state != null && state.controller.get() == controller) clearState(state);
+        });
+    }
+
+    /** Restores stock Full Player typography/surfaces when the redesign toggle is off. */
+    public static void setEnabled(boolean enabled) {
+        if (enabled) return;
+        attachGeneration++;
+        MAIN.post(() -> {
+            if (activeState != null) clearState(activeState);
         });
     }
 

@@ -137,6 +137,7 @@ public final class LibraryThemeRefinementExtension {
         final WeakHashMap<TextView, Float> originalTabTextSizes = new WeakHashMap<>();
         final WeakHashMap<TextView, Boolean> lastTabSelectedStates = new WeakHashMap<>();
         final WeakHashMap<View, Drawable> originalPageBackgrounds = new WeakHashMap<>();
+        final WeakHashMap<View, Drawable> appliedPageBackgrounds = new WeakHashMap<>();
         final WeakHashMap<View, Drawable> originalActionButtonBackgrounds = new WeakHashMap<>();
         final WeakHashMap<View, Drawable> appliedActionButtonBackgrounds = new WeakHashMap<>();
         String selectedLibraryTheme = THEME_DYNAMIC_MATTE;
@@ -356,6 +357,12 @@ public final class LibraryThemeRefinementExtension {
         if (root == null || !root.isAttachedToWindow()) return;
 
         ensureAuroraBackground(state, root);
+        // Samsung 16.2.47.3 may paint its default fragment background after
+        // onViewCreated. Re-assert the Aurora root so the library never flips
+        // between the blurred artwork backdrop and an opaque stock surface.
+        if (state.auroraBackground != null && root.getBackground() != state.auroraBackground) {
+            root.setBackground(state.auroraBackground);
+        }
         updateAuroraArtwork(state, root);
 
         View toolbarView = root.findViewById(TOOLBAR_ID);
@@ -1195,16 +1202,15 @@ public final class LibraryThemeRefinementExtension {
     private static void collectFullPageSurface(
         LibraryState state, View view, int pageWidth, int pageHeight, int depth
     ) {
-        if (view == null || depth > 8 || view instanceof ViewGroup
-            && view.getClass().getName().contains("OneUiRecyclerView")) {
-            return;
-        }
+        if (view == null || depth > 8) return;
 
         boolean fillsPage = view.getWidth() >= pageWidth * 0.90f
             && view.getHeight() >= pageHeight * 0.82f;
+        boolean oneUiList = view instanceof ViewGroup
+            && view.getClass().getName().contains("OneUiRecyclerView");
 
         boolean foundFullPageChild = false;
-        if (view instanceof ViewGroup) {
+        if (view instanceof ViewGroup && !oneUiList) {
             ViewGroup group = (ViewGroup) view;
             for (int i = 0; i < group.getChildCount(); i++) {
                 View child = group.getChildAt(i);
@@ -1216,13 +1222,29 @@ public final class LibraryThemeRefinementExtension {
             }
         }
 
-        if (fillsPage && !foundFullPageChild && view.getBackground() != null
-            && !state.originalPageBackgrounds.containsKey(view)) {
-            Drawable original = view.getBackground();
-            state.originalPageBackgrounds.put(view, original);
-            view.setBackground(createTranslucentSurface(
-                view, original, Color.rgb(7, 10, 17), 78
-            ));
+        if (fillsPage && !foundFullPageChild) {
+            applyTranslucentPageSurface(state, view);
+        }
+    }
+
+    /**
+     * Styled page backgrounds are re-applied whenever Samsung replaces them.
+     * This stops the stock opaque page background from winning a frame later
+     * when a new ViewPager2 tab page is attached or re-bound.
+     */
+    private static void applyTranslucentPageSurface(LibraryState state, View view) {
+        Drawable current = view.getBackground();
+        if (current == null) return;
+        Drawable applied = state.appliedPageBackgrounds.get(view);
+        if (current == applied) return;
+        state.originalPageBackgrounds.put(view, current);
+        Drawable translucent = createTranslucentSurface(
+            view, current, Color.rgb(7, 10, 17), 78
+        );
+        state.appliedPageBackgrounds.put(view, translucent);
+        view.setBackground(translucent);
+        if (current != applied) {
+            Log.i(TAG, "Re-applied translucent page surface after native background change");
         }
     }
 
@@ -1681,6 +1703,7 @@ public final class LibraryThemeRefinementExtension {
             if (entry.getKey() != null) entry.getKey().setBackground(entry.getValue());
         }
         state.originalPageBackgrounds.clear();
+        state.appliedPageBackgrounds.clear();
 
         if (state.tabLayout != null && state.tabLayoutListener != null) {
             state.tabLayout.removeOnLayoutChangeListener(state.tabLayoutListener);
@@ -2222,7 +2245,7 @@ public final class LibraryThemeRefinementExtension {
             ScrollView.LayoutParams.MATCH_PARENT, ScrollView.LayoutParams.WRAP_CONTENT
         ));
 
-        new AlertDialog.Builder(context)
+        AlertDialog dialog = new AlertDialog.Builder(context)
             .setTitle("Theme")
             .setView(scroll)
             .setNegativeButton("Cancel", (dialog, which) -> dialog.dismiss())
@@ -2230,7 +2253,79 @@ public final class LibraryThemeRefinementExtension {
                 prefs.edit().putString(PREF_LIBRARY_THEME, selectedTheme[0]).apply();
                 restartSamsungMusic(context);
             })
-            .show();
+            .create();
+        dialog.setOnShowListener(ignored ->
+            InlineLyricsExtension.applyOneUiDialogStyle(dialog, context)
+        );
+        dialog.show();
+    }
+
+    /**
+     * Samsung 16.2.47.3 launches Add to Playlist as a full-screen AddToActivity.
+     * Applying an AppCompat dialog theme before super.onCreate makes the same
+     * native playlist UI a floating One UI-style panel; all playlist actions stay
+     * owned by Samsung's own AddToFragment.
+     */
+    public static void prepareAddToDialog(Object activityObject) {
+        if (!(activityObject instanceof Activity)) return;
+        final Activity activity = (Activity) activityObject;
+        try {
+            // Theme.AppCompat.DayNight.Dialog from this target APK's resource table.
+            activity.setTheme(0x7f160494);
+        } catch (Throwable error) {
+            Log.w(TAG, "Could not switch AddToActivity to a dialog theme", error);
+            return;
+        }
+        MAIN.postDelayed(() -> styleAddToWindow(activity), 80L);
+        MAIN.postDelayed(() -> styleAddToWindow(activity), 260L);
+    }
+
+    private static void styleAddToWindow(Activity activity) {
+        if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
+        android.view.Window window = activity.getWindow();
+        if (window == null) return;
+        boolean night = (activity.getResources().getConfiguration().uiMode
+            & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+            == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+        int surface = night ? Color.rgb(28, 28, 30) : Color.WHITE;
+        GradientDrawable panel = new GradientDrawable();
+        panel.setColor(surface);
+        panel.setCornerRadius(dp(activity, 28));
+        window.setBackgroundDrawable(panel);
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+        android.view.WindowManager.LayoutParams attrs = window.getAttributes();
+        attrs.dimAmount = 0.55f;
+        attrs.gravity = android.view.Gravity.CENTER;
+        window.setAttributes(attrs);
+        int screenWidth = activity.getResources().getDisplayMetrics().widthPixels;
+        int screenHeight = activity.getResources().getDisplayMetrics().heightPixels;
+        int width = Math.min(Math.round(screenWidth * 0.92f), dp(activity, 520));
+        int height = Math.min(Math.round(screenHeight * 0.68f), dp(activity, 620));
+        window.setLayout(width, height);
+        View content = activity.findViewById(android.R.id.content);
+        if (content instanceof ViewGroup) {
+            ((ViewGroup) content).setBackgroundColor(Color.TRANSPARENT);
+            clearFullSizeOpaqueBackgrounds((ViewGroup) content, width, height, 0);
+        }
+    }
+
+    private static void clearFullSizeOpaqueBackgrounds(
+        ViewGroup group, int windowWidth, int windowHeight, int depth
+    ) {
+        if (group == null || depth > 3) return;
+        for (int i = 0; i < group.getChildCount(); i++) {
+            View child = group.getChildAt(i);
+            if (!(child instanceof ViewGroup)) continue;
+            if (child.getWidth() >= windowWidth * 0.88f
+                && child.getHeight() >= windowHeight * 0.80f
+                && child.getBackground() != null
+                && !child.getClass().getName().contains("OneUiRecyclerView")) {
+                child.setBackgroundColor(Color.TRANSPARENT);
+            }
+            clearFullSizeOpaqueBackgrounds(
+                (ViewGroup) child, windowWidth, windowHeight, depth + 1
+            );
+        }
     }
 
     private static void restartSamsungMusic(Context context) {

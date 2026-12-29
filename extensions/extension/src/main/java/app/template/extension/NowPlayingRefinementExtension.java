@@ -119,7 +119,16 @@ public final class NowPlayingRefinementExtension {
      */
     public static void attachAfter(Object controller, ViewGroup root) {
         if (controller == null || root == null) return;
+        if (!InlineLyricsExtension.isFullPlayerCustomEnabled(root.getContext())) return;
         MAIN.post(() -> attachOnMain(controller, root));
+    }
+
+    /** Restores stock Full Player backgrounds when the redesign toggle is off. */
+    public static void setEnabled(boolean enabled) {
+        if (enabled) return;
+        MAIN.post(() -> {
+            if (activeState != null) clearState(activeState);
+        });
     }
 
     private static void attachOnMain(Object controller, ViewGroup root) {

@@ -220,6 +220,9 @@ public final class FullPlayerReplacementExtension {
         View.OnLayoutChangeListener rootLayoutListener;
         ViewTreeObserver.OnGlobalLayoutListener sceneLayoutListener;
         boolean queueLayerActive;
+        int expandedRootHeight;
+        long lastVisibilityLogUptimeMs;
+        boolean lastExpandedLogged;
         View backgroundContainer;
         Drawable originalRootBackground;
         Drawable originalBackgroundContainerBackground;
@@ -376,6 +379,10 @@ public final class FullPlayerReplacementExtension {
         if (controller == null || sceneHost == null) {
             Log.e("SMusicFP", "HOOK_ABORT null controller/sceneHost controllerNull="
                 + (controller == null) + " sceneHostNull=" + (sceneHost == null));
+            return;
+        }
+        if (!InlineLyricsExtension.isFullPlayerCustomEnabled(sceneHost.getContext())) {
+            Log.i("SMusicFP", "Full Player redesign disabled in Happy Man settings; keeping Samsung player");
             return;
         }
         final long generation = ++attachGeneration;
@@ -977,33 +984,40 @@ public final class FullPlayerReplacementExtension {
                 + " activeGeneration=" + attachGeneration + " attempt=" + attempt);
             return;
         }
-        if (!sceneHost.isAttachedToWindow()) {
-            retryResolve(controller, sceneHost, generation, attempt,
-                "sceneHost is not attached yet: " + describeView(sceneHost));
-            return;
-        }
-
-        View candidate = sceneHost.getId() == CONTROLLER_ROOT_ID
-            ? sceneHost : sceneHost.findViewById(CONTROLLER_ROOT_ID);
-        if (!(candidate instanceof ViewGroup)) {
+        ViewGroup root = findControllerRoot(controller, sceneHost);
+        if (root == null) {
             Log.i("SMusicFP", "ROOT_LOOKUP attempt=" + attempt
-                + " sceneHost=" + describeView(sceneHost)
-                + " candidate=" + describeView(candidate));
+                + " sceneHost=" + describeView(sceneHost));
             retryResolve(controller, sceneHost, generation, attempt,
                 "controller_root not found or is not a ViewGroup");
             return;
         }
+        ViewGroup activeScene = sceneHost;
+        if (sceneHost == null || !(sceneHost == root || isDescendant(sceneHost, root))) {
+            if (root.getParent() instanceof ViewGroup) {
+                activeScene = (ViewGroup) root.getParent();
+            }
+        }
+        if (activeScene == null || !activeScene.isAttachedToWindow()) {
+            retryResolve(controller, sceneHost, generation, attempt,
+                "player host is not attached yet: " + describeView(activeScene));
+            return;
+        }
 
-        ViewGroup root = (ViewGroup) candidate;
-        int sceneHeight = sceneHost.getHeight();
-        boolean expanded = sceneHeight > 0
-            && root.getHeight() >= sceneHeight * 0.60f
-            && root.getPaddingTop() == 0;
+        int screenHeight = root.getResources().getDisplayMetrics().heightPixels;
+        int sceneHeight = activeScene.getHeight() > 0 ? activeScene.getHeight() : screenHeight;
+        // Samsung 16.2.47.3 applies system-bar padding to controller_root and
+        // hosts the full player directly in android.R.id.content. Do not use
+        // paddingTop==0 as an expanded test; it prevented the custom surface
+        // from attaching at all on the updated layout.
+        boolean expanded = root.getHeight() > 0 && sceneHeight > 0
+            && root.getHeight() >= sceneHeight * 0.45f;
         if (attempt == 0 || !expanded || !root.isAttachedToWindow()) {
             Log.i("SMusicFP", "ROOT_STATE attempt=" + attempt
-                + " sceneHost=" + describeView(sceneHost)
+                + " sceneHost=" + describeView(activeScene)
                 + " controllerRoot=" + describeView(root)
                 + " sceneHeight=" + sceneHeight
+                + " paddingTop=" + root.getPaddingTop()
                 + " expanded=" + expanded);
         }
 
@@ -1043,7 +1057,47 @@ public final class FullPlayerReplacementExtension {
 
         Log.i("SMusicFP", "ROOT_READY controllerRoot=" + describeView(root)
             + " requiredNativeViews=present; proceeding to attach");
-        attach(controller, sceneHost, root, generation, attempt);
+        attach(controller, activeScene, root, generation, attempt);
+    }
+
+    /**
+     * Locates controller_root without assuming the hook argument is its parent.
+     * In 16.2.47.3 the Full Player scene method receives an extra ViewGroup
+     * argument and attaches the inflated player root to android.R.id.content.
+     */
+    private static ViewGroup findControllerRoot(Object controller, ViewGroup sceneHost) {
+        if (sceneHost != null) {
+            if (sceneHost.getId() == CONTROLLER_ROOT_ID && sceneHost instanceof ViewGroup) {
+                return (ViewGroup) sceneHost;
+            }
+            View fromHost = sceneHost.findViewById(CONTROLLER_ROOT_ID);
+            if (fromHost instanceof ViewGroup) return (ViewGroup) fromHost;
+            View rootView = sceneHost.getRootView();
+            if (rootView != null) {
+                View fromWindow = rootView.findViewById(CONTROLLER_ROOT_ID);
+                if (fromWindow instanceof ViewGroup) return (ViewGroup) fromWindow;
+            }
+        }
+        if (controller == null) return null;
+        for (Class<?> type = controller.getClass(); type != null && type != Object.class;
+             type = type.getSuperclass()) {
+            try {
+                for (Field field : type.getDeclaredFields()) {
+                    if (!View.class.isAssignableFrom(field.getType())) continue;
+                    field.setAccessible(true);
+                    Object value = field.get(controller);
+                    if (!(value instanceof View)) continue;
+                    View view = (View) value;
+                    if (view.getId() == CONTROLLER_ROOT_ID && view instanceof ViewGroup) {
+                        return (ViewGroup) view;
+                    }
+                    View nested = view.findViewById(CONTROLLER_ROOT_ID);
+                    if (nested instanceof ViewGroup) return (ViewGroup) nested;
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        return null;
     }
 
     private static void retryResolve(
@@ -1053,9 +1107,8 @@ public final class FullPlayerReplacementExtension {
         if (attempt >= 28) {
             Log.e("SMusicFP", "RESOLVE_GAVE_UP attempts=" + attempt + " reason=" + reason
                 + " sceneHost=" + describeView(sceneHost));
-            View candidate = sceneHost.getId() == CONTROLLER_ROOT_ID
-                ? sceneHost : sceneHost.findViewById(CONTROLLER_ROOT_ID);
-            if (candidate instanceof ViewGroup) logNativeViewInventory((ViewGroup) candidate);
+            ViewGroup candidate = findControllerRoot(controller, sceneHost);
+            if (candidate != null) logNativeViewInventory(candidate);
             return;
         }
         if (attempt == 0 || attempt == 4 || attempt == 9 || attempt == 19 || attempt >= 27) {
@@ -1402,8 +1455,8 @@ public final class FullPlayerReplacementExtension {
         hideNative(state, root.findViewById(REPEAT_ID));
         hideNative(state, seek);
         hideNative(state, albumPager);
-        hideNative(state, root.findViewById(ALBUM_TRANSITION_ID));
-        suppressAllAlbumTransitionViews(state);
+        // Keep Samsung's dedicated album_transition_view alive. During Full Player
+        // collapse it follows the exact native album art size down to Mini Player.
         hideNative(state, root.findViewById(NAVIGATION_BAR_BG_ID));
         hideNative(state, titleSource);
         hideNative(state, artistSource);
@@ -3063,10 +3116,10 @@ public final class FullPlayerReplacementExtension {
             state.sceneHost.get(), state.surface
         );
         if (state.queueLayerActive != activeQueue) {
-            state.queueLayerActive = activeQueue;
             Log.i("SMusicFP", "NATIVE_QUEUE_LAYER active=" + activeQueue
                 + " action=" + (activeQueue ? "hide-custom-player" : "restore-custom-player"));
         }
+        state.queueLayerActive = activeQueue;
         updateExpandedVisibility(state);
     }
 
@@ -3203,28 +3256,73 @@ public final class FullPlayerReplacementExtension {
             return;
         }
         int screenHeight = root.getResources().getDisplayMetrics().heightPixels;
-        // Keep the custom surface attached throughout an interactive drag. It only
-        // hides once controller_root has actually collapsed to Mini Player dimensions.
+        if (root.getHeight() >= screenHeight * 0.60f) {
+            state.expandedRootHeight = root.getHeight();
+        }
+        // 16.2.47.3 pads controller_root for system bars; never use paddingTop as
+        // the expanded test. Keep the surface visible while the full player is up,
+        // then yield to Samsung's native album_transition_view during collapse.
         boolean expanded = root.isAttachedToWindow()
-            && root.getPaddingTop() == 0
             && screenHeight > 0
             && root.getHeight() > screenHeight * 0.30f;
-        boolean queueLayerActive =
-            containsQueueOrPlaylistLayer(state.sceneHost.get(), state.surface);
-        state.queueLayerActive = queueLayerActive;
+        boolean collapsing = expanded
+            && (root.getTranslationY() > 0.5f
+                || root.getAlpha() < 0.99f
+                || root.getScaleX() < 0.98f
+                || root.getScaleY() < 0.98f
+                || (state.expandedRootHeight > 0
+                    && root.getHeight() < state.expandedRootHeight * 0.94f)
+                || isNativeAlbumTransitionDrifting(root));
+        boolean queueLayerActive = state.queueLayerActive;
         int wanted = queueLayerActive ? View.GONE
-            : expanded ? View.VISIBLE : View.INVISIBLE;
+            : (expanded && !collapsing) ? View.VISIBLE : View.INVISIBLE;
         if (state.surface.getVisibility() != wanted) {
             state.surface.setVisibility(wanted);
+            state.lastVisibilityLogUptimeMs = 0L;
         }
-        Log.i("SMusicFP", "SURFACE_VISIBILITY expanded=" + expanded
-            + " rootHeight=" + root.getHeight()
-            + " screenHeight=" + screenHeight
-            + " paddingTop=" + root.getPaddingTop()
-            + " attached=" + root.isAttachedToWindow()
-            + " visibility=" + state.surface.getVisibility()
-            + " size=" + state.surface.getWidth() + "x" + state.surface.getHeight()
-            + " z=" + state.surface.getZ());
+        long now = SystemClock.uptimeMillis();
+        if (state.lastExpandedLogged != expanded || now - state.lastVisibilityLogUptimeMs >= 500L) {
+            state.lastExpandedLogged = expanded;
+            state.lastVisibilityLogUptimeMs = now;
+            Log.i("SMusicFP", "SURFACE_VISIBILITY expanded=" + expanded
+                + " collapsing=" + collapsing
+                + " rootHeight=" + root.getHeight()
+                + " expandedHeight=" + state.expandedRootHeight
+                + " screenHeight=" + screenHeight
+                + " paddingTop=" + root.getPaddingTop()
+                + " attached=" + root.isAttachedToWindow()
+                + " visibility=" + state.surface.getVisibility()
+                + " size=" + state.surface.getWidth() + "x" + state.surface.getHeight()
+                + " z=" + state.surface.getZ());
+        }
+    }
+
+    /**
+     * Samsung's album_transition_view is centered on the album pager while idle.
+     * Once it starts moving toward the Mini Player, yield the artwork to it so
+     * the collapse animation uses Samsung's exact native start and end sizes.
+     */
+    private static boolean isNativeAlbumTransitionDrifting(ViewGroup root) {
+        if (root == null) return false;
+        View transition = root.findViewById(ALBUM_TRANSITION_ID);
+        View pager = root.findViewById(ALBUM_PAGER_ID);
+        if (transition == null || pager == null || transition.getVisibility() != View.VISIBLE
+            || transition.getAlpha() < 0.05f || transition.getWidth() <= 0) return false;
+        if (Math.abs(transition.getTranslationX()) > 0.5f
+            || Math.abs(transition.getTranslationY()) > 0.5f
+            || Math.abs(transition.getScaleX() - 1.0f) > 0.02f
+            || Math.abs(transition.getScaleY() - 1.0f) > 0.02f) return true;
+        int[] transitionLocation = new int[2];
+        int[] pagerLocation = new int[2];
+        transition.getLocationInWindow(transitionLocation);
+        pager.getLocationInWindow(pagerLocation);
+        float transitionX = transitionLocation[0] + transition.getWidth() * 0.5f;
+        float transitionY = transitionLocation[1] + transition.getHeight() * 0.5f;
+        float pagerX = pagerLocation[0] + pager.getWidth() * 0.5f;
+        float pagerY = pagerLocation[1] + pager.getHeight() * 0.5f;
+        float tolerance = dp(root.getContext(), 4);
+        return Math.abs(transitionX - pagerX) > tolerance
+            || Math.abs(transitionY - pagerY) > tolerance;
     }
 
     private static void refresh(PlayerState state, boolean forceArtwork) {
@@ -3384,9 +3482,9 @@ public final class FullPlayerReplacementExtension {
                 long now = SystemClock.uptimeMillis();
                 // Geometry follows Samsung's transition frame at display cadence.
                 updateSurfaceStackGeometry(state);
+                updateExpandedVisibility(state);
                 enforceNativeHidden(state);
                 if (now - state.lastTransitionSuppressionUptimeMs >= 80L) {
-                    suppressAllAlbumTransitionViews(state);
                     ViewGroup playerRoot = state.root.get();
                     makeExplicitToolbarContainersTransparent(state, playerRoot);
                     ViewGroup lyricsSearchRoot = state.sceneHost.get();
@@ -3490,6 +3588,15 @@ public final class FullPlayerReplacementExtension {
         };
         state.pending.add(pending);
         MAIN.postDelayed(pending, delay);
+    }
+
+    /** Restores Samsung's stock Full Player immediately when the redesign toggle is off. */
+    public static void setEnabled(boolean enabled) {
+        if (enabled) return;
+        attachGeneration++;
+        runOnMain(() -> {
+            if (activeState != null) clearState(activeState);
+        });
     }
 
     /** Hooked at Full Player scene detach. The argument may be the outer scene host. */
@@ -3801,7 +3908,8 @@ public final class FullPlayerReplacementExtension {
         int[] hostLocation = new int[2];
         nativeContentRoot.getLocationInWindow(nativeLocation);
         stackHost.getLocationInWindow(hostLocation);
-        int result = nativeInsetPx + nativeLocation[1] - hostLocation[1];
+        int result = nativeInsetPx + nativeLocation[1] - hostLocation[1]
+            - stackHost.getPaddingTop();
         Log.i("SMusicFP", "SURFACE_TOP_INSET_CONVERT nativeTop=" + nativeLocation[1]
             + " hostTop=" + hostLocation[1]
             + " nativeInset=" + nativeInsetPx + " hostInset=" + Math.max(0, result));
@@ -3831,7 +3939,8 @@ public final class FullPlayerReplacementExtension {
         // The toolbar inset is measured in nativeContentRoot coordinates; keep it
         // relative to that same view so nested OEM containers and drag translations align.
         int topMargin = Math.max(0,
-            nativeLocation[1] - hostLocation[1] + state.nativeTopInsetPx);
+            nativeLocation[1] - hostLocation[1] + state.nativeTopInsetPx
+                - host.getPaddingTop());
         int rootBottom = rootTop + root.getHeight();
         int bottomMargin = Math.max(dp(host.getContext(), 6),
             host.getHeight() - rootBottom + dp(host.getContext(), 6));

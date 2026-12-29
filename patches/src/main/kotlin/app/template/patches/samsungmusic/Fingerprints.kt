@@ -79,6 +79,15 @@ object FullPlayerPlaybackStateChangedFingerprint : Fingerprint(
     strings = listOf("lyricsController")
 )
 
+/** Add to Playlist activity. Restyled into a floating One UI dialog without changing playlist logic. */
+object AddToActivityCreateFingerprint : Fingerprint(
+    definingClass = "Lcom/samsung/android/app/music/ui/mymusic/playlist/addto/AddToActivity;",
+    name = "onCreate",
+    returnType = "V",
+    parameters = listOf("Landroid/os/Bundle;"),
+    strings = listOf("AddToFragment")
+)
+
 /** Mini Player scene setup. Included for the later Liquid Glass mini-player patch. */
 object MiniPlayerCreateUiFingerprint : Fingerprint(
     definingClass = "Lcom/samsung/android/app/music/ui/player/miniplayer/d;",

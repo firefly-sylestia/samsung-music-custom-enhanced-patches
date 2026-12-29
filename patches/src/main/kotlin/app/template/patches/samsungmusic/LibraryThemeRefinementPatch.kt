@@ -69,5 +69,12 @@ val libraryThemeRefinementPatch = patch(
             0,
             "invoke-static { p0 }, $LIBRARY_THEME_EXTENSION->onMiniPlayerAlbumUpdated(Ljava/lang/Object;)V"
         )
+
+        // Turn Samsung's new full-screen Add to Playlist activity into a floating
+        // One UI dialog before the Activity creates its window.
+        AddToActivityCreateFingerprint.method.addInstructions(
+            0,
+            "invoke-static { p0 }, $LIBRARY_THEME_EXTENSION->prepareAddToDialog(Ljava/lang/Object;)V"
+        )
     }
 }
