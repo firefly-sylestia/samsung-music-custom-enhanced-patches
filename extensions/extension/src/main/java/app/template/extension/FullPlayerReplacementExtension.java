@@ -1537,11 +1537,11 @@ public final class FullPlayerReplacementExtension {
         final Context appContext = context.getApplicationContext();
         Thread exporter = new Thread(() -> {
             StringBuilder output = new StringBuilder();
-            output.append("Samsung Music Full Player diagnostics\\n")
-                .append("Android SDK: ").append(Build.VERSION.SDK_INT).append('\\n')
+            output.append("Samsung Music Full Player diagnostics\n")
+                .append("Android SDK: ").append(Build.VERSION.SDK_INT).append('\n')
                 .append("Samsung Music compatibility: ")
-                .append(SamsungMusicCompat.isLegacy() ? "legacy" : "16.2.47.3/new").append('\\n')
-                .append("Logcat tags: SMusicFP, FullPlayerReplacement, FullPlayerLayout, InlineLyrics\\n\\n");
+                .append(SamsungMusicCompat.isLegacy() ? "legacy" : "16.2.47.3/new").append('\n')
+                .append("Logcat tags: SMusicFP, FullPlayerReplacement, FullPlayerLayout, InlineLyrics\n\n");
             try {
                 Process process = Runtime.getRuntime().exec(new String[] {
                     "logcat", "-d", "-v", "threadtime", "-t", "2500",
@@ -1552,13 +1552,13 @@ public final class FullPlayerReplacementExtension {
                     new InputStreamReader(process.getInputStream()))) {
                     String line;
                     while ((line = reader.readLine()) != null) {
-                        output.append(line).append('\\n');
+                        output.append(line).append('\n');
                     }
                 }
                 process.waitFor();
             } catch (IOException | InterruptedException error) {
                 if (error instanceof InterruptedException) Thread.currentThread().interrupt();
-                output.append("\\nLOGCAT_EXPORT_ERROR: ")
+                output.append("\nLOGCAT_EXPORT_ERROR: ")
                     .append(error.getClass().getSimpleName()).append(": ")
                     .append(error.getMessage());
                 Log.e("SMusicFP", "DEBUG_EXPORT_FAILED", error);
