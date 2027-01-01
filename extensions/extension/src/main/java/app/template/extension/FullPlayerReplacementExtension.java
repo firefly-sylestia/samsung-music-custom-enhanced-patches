@@ -3302,15 +3302,22 @@ public final class FullPlayerReplacementExtension {
             return;
         }
         int screenHeight = root.getResources().getDisplayMetrics().heightPixels;
-        if (root.getHeight() >= screenHeight * 0.60f) {
+        int expandedThresholdPx = SamsungMusicCompat.isLegacy()
+            ? Math.round(screenHeight * 0.30f)
+            : dp(root.getContext(), 280);
+        if (root.getHeight() >= Math.max(expandedThresholdPx, Math.round(screenHeight * 0.60f))) {
             state.expandedRootHeight = root.getHeight();
         }
-        // 16.2.47.3 pads controller_root for system bars; never use paddingTop as
-        // the expanded test. Keep the surface visible while the full player is up,
-        // then yield to Samsung's native album_transition_view during collapse.
+        // 16.2.47.3 can host controller_root inside a differently measured
+        // edge-to-edge scene. DisplayMetrics.heightPixels is not guaranteed to
+        // describe that scene's usable height (multi-window, gesture insets and
+        // One UI's new player host can all differ). Use a conservative dp threshold
+        // for the redesigned player; the collapsed Mini Player is far shorter.
+        // The legacy build keeps its original screen-relative threshold.
         boolean expanded = root.isAttachedToWindow()
-            && screenHeight > 0
-            && root.getHeight() > screenHeight * 0.30f;
+            && (SamsungMusicCompat.isLegacy()
+                ? screenHeight > 0 && root.getHeight() > expandedThresholdPx
+                : root.getHeight() > expandedThresholdPx);
         boolean collapsing = expanded
             && (root.getTranslationY() > 0.5f
                 || root.getAlpha() < 0.99f
