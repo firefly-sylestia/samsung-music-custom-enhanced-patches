@@ -1,3 +1,9 @@
+## [1.2.3](https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/compare/v1.2.2...v1.2.3) (2027-01-01)
+
+### 🐛 Bug Fixes
+
+* restore lyrics sync, position and artwork; hide native lyrics overlap ([5e5c46b](https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/commit/5e5c46b3d56dd850387e7d7734e611f89ccb6e7d))
+
 ## [1.2.1](https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/compare/v1.2.0...v1.2.1) (2027-01-01)
 
 ### 🐛 Bug Fixes
