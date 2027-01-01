@@ -3357,8 +3357,7 @@ public final class FullPlayerReplacementExtension {
         int maximum = Math.max(1, state.durationMs);
         if (state.mirrorSeekBar != null) {
             state.mirrorSeekBar.setMax(maximum);
-            state.mirrorSeekBar.setEnabled(state.durationKnown
-                && (state.nativeSeekBar == null || state.nativeSeekBar.isEnabled()));
+            state.mirrorSeekBar.setEnabled(state.durationKnown);
             int progress = state.hasLastLivePositionProgress
                 ? state.lastLivePositionProgress : state.mirrorSeekBar.getProgress();
             state.mirrorSeekBar.setProgress(Math.max(0, Math.min(maximum, progress)));
@@ -3788,6 +3787,17 @@ public final class FullPlayerReplacementExtension {
             if (titleSource != null) crossfadeText(state, state.title, titleSource.getText());
             if (artistSource != null) crossfadeText(state, state.artist, artistSource.getText());
 
+            if (!state.durationKnown || state.durationMs <= 0) {
+                long snapshotDuration = InlineLyricsExtension.getPlaybackStateDurationMs();
+                if (snapshotDuration > 0L) {
+                    state.durationMs = (int) Math.min(Integer.MAX_VALUE, snapshotDuration);
+                    state.durationKnown = true;
+                    applyDurationToSeekUi(state);
+                    Log.i("SMusicFP", "TRACK_DURATION_FROM_PLAYBACK_STATE durationMs="
+                        + state.durationMs);
+                }
+            }
+
             boolean artworkPending = state.artworkLookupInFlight
                 || (state.artworkMetadataAuthoritative && !state.artworkLookupComplete);
             boolean canSearchNative = !artworkPending
@@ -3881,9 +3891,13 @@ public final class FullPlayerReplacementExtension {
         int max = Math.max(1, state.durationMs);
         int liveProgress = readLivePositionProgress(state, max);
         if (mirror.getMax() != max) mirror.setMax(max);
-        int secondary = nativeSeek.getSecondaryProgress();
+        long nativeMaximum = nativeSeek.getMax();
+        int secondary = nativeMaximum > 0L
+            ? (int) Math.min((long) max, nativeSeek.getSecondaryProgress()
+                * (long) max / nativeMaximum)
+            : 0;
         if (mirror.getSecondaryProgress() != secondary) mirror.setSecondaryProgress(secondary);
-        boolean enabled = state.durationKnown && nativeSeek.isEnabled();
+        boolean enabled = state.durationKnown;
         if (mirror.isEnabled() != enabled) mirror.setEnabled(enabled);
 
         long now = SystemClock.uptimeMillis();
@@ -4026,6 +4040,7 @@ public final class FullPlayerReplacementExtension {
 
     public static void onPlaybackStateChanged(Object controller, Object playbackState) {
         MAIN.post(() -> {
+            InlineLyricsExtension.recordPlaybackState(playbackState);
             PlayerState state = activeState;
             if (state == null || !state.active || state.controller.get() != controller) return;
             Boolean playing = readIsPlaying(playbackState);
@@ -4073,6 +4088,12 @@ public final class FullPlayerReplacementExtension {
             if (activeState != null) clearState(activeState);
             restoreAllEarlyHidden();
         });
+    }
+
+    /** The exact Samsung SeekBar view hidden under the custom player. */
+    public static SeekBar getNativeSeekBar() {
+        PlayerState state = activeState;
+        return state == null || !state.active ? null : state.nativeSeekBar;
     }
 
     public static View getLyricsFullContainer() {

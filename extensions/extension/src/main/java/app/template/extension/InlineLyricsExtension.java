@@ -126,6 +126,14 @@ public final class InlineLyricsExtension {
     private static View lyricsPanelNativeView;
     private static int lyricsPanelNativeOriginalVisibility = -1;
     private static volatile long latestPlayerPositionMs = -1L;
+    // Latest values reported to Samsung's Full Player playback-state callback.
+    // 16.2.47.3 model.player.e fields: i=position ms, j=duration ms,
+    // f=isSupposedToBePlaying, c=playerState, h=speed.
+    private static volatile long playbackSnapshotPositionMs = -1L;
+    private static volatile long playbackSnapshotDurationMs = -1L;
+    private static volatile long playbackSnapshotUptimeMs;
+    private static volatile float playbackSnapshotSpeed = 1.0f;
+    private static volatile boolean playbackSnapshotPlaying;
 
     private static String latestCardLyric = "";
     private static int latestCardLineIndex = Integer.MIN_VALUE;
@@ -936,6 +944,7 @@ public final class InlineLyricsExtension {
             if (nextTrackId != currentTrackId) {
                 Log.i(TAG, "metadata track changed; clearing previous lyric model");
                 currentTrackId = nextTrackId;
+                resetPlaybackSnapshot();
                 clearLyrics();
                 ViewGroup root = activeRoot;
                 if (root != null) {
@@ -2398,7 +2407,7 @@ public final class InlineLyricsExtension {
         try {
             Object line = invoke(model, "t0", new Class<?>[] { int.class }, modelIndex);
             if (line == null) return;
-            long targetMs = ((Number) invoke(line, "j", new Class<?>[]{})).longValue();
+            long targetMs = readLyricLineTimestampMs(line);
             if (targetMs < 0L) targetMs = 0L;
 
             if (tryPlayerSourceSeek(targetMs)) {
@@ -2422,6 +2431,25 @@ public final class InlineLyricsExtension {
         }
     }
 
+    /**
+     * Reads a lyric line timestamp. 16.2.47.3 line models expose g():J;
+     * the legacy 16.2.46.0 model exposed j():J. Both names are tried safely.
+     */
+    private static long readLyricLineTimestampMs(Object line) throws Exception {
+        if (SamsungMusicCompat.isLegacy()) {
+            try {
+                return ((Number) invoke(line, "j", new Class<?>[]{})).longValue();
+            } catch (NoSuchMethodException ignored) {
+                return ((Number) invoke(line, "g", new Class<?>[]{})).longValue();
+            }
+        }
+        try {
+            return ((Number) invoke(line, "g", new Class<?>[]{})).longValue();
+        } catch (NoSuchMethodException ignored) {
+            return ((Number) invoke(line, "j", new Class<?>[]{})).longValue();
+        }
+    }
+
     /** Sends a custom Full Player seek through Samsung's underlying player source API. */
     public static boolean seekFromCustomPlayer(long targetMs) {
         return tryPlayerSourceSeek(Math.max(0L, targetMs));
@@ -2435,6 +2463,9 @@ public final class InlineLyricsExtension {
      */
     private static boolean tryPlayerSourceSeek(long targetMs) {
         long bounded = Math.max(0L, Math.min(Integer.MAX_VALUE, targetMs));
+        if (!SamsungMusicCompat.isLegacy()) {
+            return tryNewVersionPlayerSeek(bounded);
+        }
         Object controller = activeFullPlayerController.get();
         if (controller != null) {
             try {
@@ -2474,6 +2505,122 @@ public final class InlineLyricsExtension {
                 + bounded, error);
             return false;
         }
+    }
+
+    /**
+     * Samsung Music 16.2.47.3 seek path, verified against the target APK:
+     * the native seek bar commit (ui.player.r.onStopTrackingTouch) calls
+     * player.facade.y(long), which calls player.source.t.g(int).
+     */
+    private static boolean tryNewVersionPlayerSeek(long targetMs) {
+        int target = (int) Math.min(Integer.MAX_VALUE, Math.max(0L, targetMs));
+        try {
+            Object repository = readStaticField(
+                "com.samsung.android.app.music.data.repository.player.b", "b"
+            );
+            Object player = readField(repository, "a");
+            Object sourceOwner = readField(player, "b");
+            Object source = readField(sourceOwner, "b");
+            Method seek = findMethod(source.getClass(), "g", new Class<?>[] { int.class });
+            seek.invoke(source, target);
+            Log.i(TAG, "Samsung 16.2.47.3 player source seek g(int) dispatched; targetMs="
+                + target + ", source=" + source.getClass().getName());
+            return true;
+        } catch (Throwable directError) {
+            Log.w(TAG, "Direct 16.2.47.3 source seek failed; trying repository facade",
+                directError);
+        }
+        try {
+            Object repository = readStaticField(
+                "com.samsung.android.app.music.data.repository.player.b", "a"
+            );
+            Object facade = invoke(repository, "n", new Class<?>[]{});
+            Method seek = findMethod(facade.getClass(), "y", new Class<?>[] { long.class });
+            seek.invoke(facade, targetMs);
+            Log.i(TAG, "Samsung 16.2.47.3 repository facade seek y(long) dispatched; targetMs="
+                + targetMs + ", facade=" + facade.getClass().getName());
+            return true;
+        } catch (Throwable error) {
+            Log.e(TAG, "Samsung 16.2.47.3 seek unavailable; targetMs=" + targetMs, error);
+            return false;
+        }
+    }
+
+    /**
+     * Captures position/duration/playing from the playback state that Samsung's Full Player
+     * callback receives. Used as a fallback for the clock, seek bar and lyrics when the
+     * live source read is unavailable.
+     */
+    public static void recordPlaybackState(Object playbackState) {
+        if (playbackState == null || SamsungMusicCompat.isLegacy()) return;
+        try {
+            Object positionValue = readFieldIfPresent(playbackState, "i");
+            Object durationValue = readFieldIfPresent(playbackState, "j");
+            if (!(positionValue instanceof Number) && !(durationValue instanceof Number)) {
+                return;
+            }
+            Object playingValue = readFieldIfPresent(playbackState, "f");
+            Object stateValue = readFieldIfPresent(playbackState, "c");
+            Object speedValue = readFieldIfPresent(playbackState, "h");
+            long position = positionValue instanceof Number
+                ? ((Number) positionValue).longValue() : -1L;
+            long duration = durationValue instanceof Number
+                ? ((Number) durationValue).longValue() : -1L;
+            boolean playing = playingValue instanceof Boolean
+                ? (Boolean) playingValue
+                : (stateValue instanceof Number && ((Number) stateValue).intValue() == 3);
+            if (position >= 0L) playbackSnapshotPositionMs = position;
+            if (duration > 0L) playbackSnapshotDurationMs = duration;
+            playbackSnapshotPlaying = playing;
+            playbackSnapshotSpeed = speedValue instanceof Number
+                ? Math.max(0.1f, ((Number) speedValue).floatValue()) : 1.0f;
+            playbackSnapshotUptimeMs = SystemClock.uptimeMillis();
+            Log.i(TAG, "PLAYBACK_STATE_SNAPSHOT positionMs=" + position
+                + " durationMs=" + duration + " playing=" + playing);
+        } catch (Throwable error) {
+            Log.w(TAG, "Could not read playback state snapshot", error);
+        }
+    }
+
+    public static long getPlaybackStateDurationMs() {
+        return playbackSnapshotDurationMs;
+    }
+
+    public static void resetPlaybackSnapshot() {
+        playbackSnapshotPositionMs = -1L;
+        playbackSnapshotDurationMs = -1L;
+        playbackSnapshotUptimeMs = 0L;
+        playbackSnapshotPlaying = false;
+    }
+
+    private static long readPlaybackSnapshotPositionMs() {
+        long position = playbackSnapshotPositionMs;
+        long snapshotUptime = playbackSnapshotUptimeMs;
+        if (position < 0L || snapshotUptime <= 0L) return -1L;
+        long elapsed = SystemClock.uptimeMillis() - snapshotUptime;
+        if (elapsed < 0L || elapsed > 30000L) return -1L;
+        if (playbackSnapshotPlaying) {
+            position += Math.round(elapsed * Math.max(0.1f, playbackSnapshotSpeed));
+        }
+        if (playbackSnapshotDurationMs > 0L) {
+            position = Math.min(position, playbackSnapshotDurationMs);
+        }
+        return Math.max(0L, position);
+    }
+
+    private static Object readFieldIfPresent(Object target, String name) {
+        if (target == null) return null;
+        for (Class<?> type = target.getClass(); type != null; type = type.getSuperclass()) {
+            try {
+                Field field = type.getDeclaredField(name);
+                field.setAccessible(true);
+                return field.get(target);
+            } catch (NoSuchFieldException ignored) {
+            } catch (Throwable ignored) {
+                return null;
+            }
+        }
+        return null;
     }
 
     private static boolean invokeSeekIfPresent(Object target, String name, long targetMs) {
@@ -3511,6 +3658,15 @@ public final class InlineLyricsExtension {
      * does not supply METADATA_KEY_DURATION. Values are in milliseconds.
      */
     public static long readPlayerDurationMs() throws Exception {
+        if (!SamsungMusicCompat.isLegacy()) {
+            long snapshot = playbackSnapshotDurationMs;
+            if (snapshot > 0L) {
+                Log.i(TAG, "readPlayerDurationMs playbackStateSnapshot durationMs=" + snapshot);
+                return snapshot;
+            }
+            // 16.2.47.3 has no musiclibrary.core.service.v3 repository classes.
+            return -1L;
+        }
         Object service = readStaticField(
             "com.samsung.android.app.musiclibrary.core.service.v3.a", "a"
         );
@@ -3557,29 +3713,59 @@ public final class InlineLyricsExtension {
     }
 
     /**
-     * Mirrors Samsung Music 16.2.47.3's exact player-position repository chain:
-     * service.v3.a singleton field a -> its player.x field b -> player.x.a
-     * (player.k) -> player.k.b (player.source.v) -> source.position().
+     * Samsung Music 16.2.47.3 player-position chain, verified against the target APK:
+     * data.repository.player.b static field b (player.F) -> field a (player.s)
+     * -> field b (player.source.t) -> position():I.
+     */
+    private static long readNewVersionPlayerPositionMs() throws Exception {
+        Object repository = readStaticField(
+            "com.samsung.android.app.music.data.repository.player.b", "b"
+        );
+        Object player = readField(repository, "a");
+        Object sourceOwner = readField(player, "b");
+        Object source = readField(sourceOwner, "b");
+        Object position = invoke(source, "position", new Class<?>[]{});
+        return ((Number) position).longValue();
+    }
+
+    /**
+     * Mirrors Samsung's exact LyricsPosition position source for the installed app version.
      */
     public static long readPlayerPositionMs() throws Exception {
         Exception primaryError = null;
-        try {
-            Object service = readStaticField(
-                "com.samsung.android.app.musiclibrary.core.service.v3.a", "a"
-            );
-            Object playerRepository = readField(service, "b");
-            Object player = readField(playerRepository, "a");
-            Object source = readField(player, "b");
-            Object position = invoke(source, "position", new Class<?>[]{});
-            long value = ((Number) position).longValue();
-            latestPlayerPositionMs = value;
-            return value;
-        } catch (Exception error) {
-            primaryError = error;
+        if (!SamsungMusicCompat.isLegacy()) {
+            try {
+                long value = readNewVersionPlayerPositionMs();
+                latestPlayerPositionMs = value;
+                return value;
+            } catch (Exception error) {
+                primaryError = error;
+            }
+        } else {
+            try {
+                Object service = readStaticField(
+                    "com.samsung.android.app.musiclibrary.core.service.v3.a", "a"
+                );
+                Object playerRepository = readField(service, "b");
+                Object player = readField(playerRepository, "a");
+                Object source = readField(player, "b");
+                Object position = invoke(source, "position", new Class<?>[]{});
+                long value = ((Number) position).longValue();
+                latestPlayerPositionMs = value;
+                return value;
+            } catch (Exception error) {
+                primaryError = error;
+            }
         }
 
-        // Fallback: Samsung's hidden native SeekBar stores progress in milliseconds.
-        // This keeps the clock and lyrics synced even if the repository class cannot load.
+        // Fallback: last Full Player playback-state sample, advanced by elapsed time.
+        long snapshot = readPlaybackSnapshotPositionMs();
+        if (snapshot >= 0L) {
+            latestPlayerPositionMs = snapshot;
+            return snapshot;
+        }
+
+        // Fallback: Samsung's hidden native SeekBar.
         long fallback = readNativeSeekBarPositionMs();
         if (fallback >= 0L) {
             latestPlayerPositionMs = fallback;
@@ -3590,24 +3776,17 @@ public final class InlineLyricsExtension {
     }
 
     private static long readNativeSeekBarPositionMs() {
-        ViewGroup root = fullPlayerRootRef.get();
-        if (root == null) return -1L;
-        SeekBar seekBar = findFirstSeekBar(root);
+        SeekBar seekBar = FullPlayerReplacementExtension.getNativeSeekBar();
         if (seekBar == null || seekBar.getMax() <= 0) return -1L;
-        return Math.max(0L, seekBar.getProgress());
-    }
-
-    private static SeekBar findFirstSeekBar(View view) {
-        if (view == null) return null;
-        if (view instanceof SeekBar) return (SeekBar) view;
-        if (view instanceof ViewGroup) {
-            ViewGroup group = (ViewGroup) view;
-            for (int i = 0; i < group.getChildCount(); i++) {
-                SeekBar found = findFirstSeekBar(group.getChildAt(i));
-                if (found != null) return found;
-            }
+        long progress = Math.max(0L, seekBar.getProgress());
+        long maximum = seekBar.getMax();
+        if (!SamsungMusicCompat.isLegacy() && maximum == 1000L) {
+            // 16.2.47.3 native seek bar runs on a fixed 0..1000 scale (ui.player.e0).
+            long duration = playbackSnapshotDurationMs;
+            if (duration <= 0L) return -1L;
+            return Math.min(duration, progress * duration / 1000L);
         }
-        return null;
+        return progress;
     }
 
     private static Object readCompatField(Object target, String newName, String oldName)

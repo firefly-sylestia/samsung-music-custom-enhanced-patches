@@ -258,3 +258,14 @@ The same patch bundle now accepts both verified APKs. Version-specific values we
 - Reflection field fallbacks: Full Player album controller `l`/`m`, Mini Player `j`/`k`, lyrics controller `r`/`s`; Preference screen holder `A0`/`b`; Preference key `m`/`l`; PreferenceGroup methods `L`/`K` versus `H`/`G`.
 - `AddToActivity` exists only in 16.2.47.3. Its hook uses `methodOrNull`, so 16.2.46.0 keeps Samsung's native Add to Playlist screen.
 - Library customization and Full Player redesign each have an independent Happy Man switch. Turning either off restores Samsung's original surfaces instead of requiring a new APK or patch rebuild.
+
+## Verified 16.2.47.3 player position, seek and lyrics chain
+
+Checked against the exact target APK (`Samsung Music 16.2.47.3`, version code `1624703200`, SHA-256 `77f5fd0a40953318704fb48a9fcb1691f378331244a49476644a5b664b4f8b9f`).
+
+- `com.samsung.android.app.musiclibrary...` classes do not exist in 16.2.47.3. They are only valid for the legacy 16.2.46.0 build; all position, duration and seek reads failed on 16.2.47.3.
+- Live position (ms): `data/repository/player/b` static field `b` (`data/repository/player/F`) -> field `a` (`data/repository/player/s`) -> field `b` (`data/repository/player/source/t`) -> `position():I`. This is the exact chain used by `ui/player/lyrics/s.c(I)J` (`sget-object ... player/b;->b`, `F.a`, `s.b`, `position()`).
+- Seek (ms): the native seek-bar commit `ui/player/r.onStopTrackingTouch` calls the repository facade `player/b.n()` (type `com.bumptech.glide.load.resource.bitmap.C`) `y(J)V`. `C.y(J)` casts the target to `int` and calls `source/t.g(I)V` (`source/api/e.g(I)`). Both the direct `source/t.g(int)` call and the facade `player/b.a` -> `n()` -> `y(long)` path are confirmed in DEX.
+- Playback state: `data/repository/model/player/e` fields: `a` queueItemId, `c` player state (0 IDLE, 1 STOPPED, 2 PAUSED, 3 PLAYING, 6 BUFFERING, 7 ERROR), `f` isSupposedToBePlaying, `h` speed, `i` position ms, `j` duration ms. `toString()` and `ui/player/L.a(e)` confirm this mapping.
+- Native seek bar: resolved by id `0x7f0b077e`; its max is set to a fixed `1000` by `ui/player/e0.<init>` (`ProgressBar.setMax(1000)`), so its progress is a 0..1000 fraction, not milliseconds.
+- Lyrics timing: `ui/player/lyrics/k` field `p` (`ui/player/lyrics/s`) -> field `b` (`data/repository/player/lyric/data/i`, which extends `data.c`). `u0(J)I`, `getCount()I` and `t0(I)Ldata/b;` are unchanged. The line timestamp method on `data/b` in 16.2.47.3 is `g():J` (legacy 16.2.46.0 used `j():J`).
