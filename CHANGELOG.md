@@ -1,3 +1,9 @@
+## [1.2.5](https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/compare/v1.2.4...v1.2.5) (2027-01-01)
+
+### 🐛 Bug Fixes
+
+* move debug log controls into their own settings entry ([47b1054](https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/commit/47b10548b4944cad1ce482d1c5864f1b2e9163e5))
+
 ## [1.2.4](https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/compare/v1.2.3...v1.2.4) (2027-01-01)
 
 ### 🐛 Bug Fixes
