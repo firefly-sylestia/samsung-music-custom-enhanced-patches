@@ -1,8 +1,8 @@
 {
-  "created_at": "2026-12-29T18:00:56",
-  "description": "## [1.1.0](https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/compare/v1.0.5...v1.1.0) (2026-12-29)\n\n### ✨ New Features\n\n* show full lyrics inside the Full Player instead of a dialog ([e7bb650](https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/commit/e7bb650d5cad068d165c2c7986857ac3735e1264))\n\n### 🐛 Bug Fixes\n\n* cast lyrics container before clearing views ([426dff4](https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/commit/426dff419716884e06814019d3fb7c4f5e93962f))",
-  "download_url": "https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/releases/download/v1.1.0/patches-1.1.0.mpp",
+  "created_at": "2027-01-01T05:56:39",
+  "description": "## [1.2.0](https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/compare/v1.1.0...v1.2.0) (2027-01-01)\n\n### ✨ New Features\n\n* add one-gesture Full Player log export ([3799a57](https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/commit/3799a57354cd138c7a611ee9a9acbd30b3acb6b1))\n\n### 🐛 Bug Fixes\n\n* correct debug log newline escaping ([d0eb42c](https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/commit/d0eb42c8b7a20d6891cadf9f66a5222b25809fdd))\n* correct newline escaping in debug log export ([6a77149](https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/commit/6a771490a272e762cd02b5940690e61f471b7f81))\n* detect expanded player reliably on 16.2.47.3 ([f3e54d4](https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/commit/f3e54d42f1c6f6ab370a18d80bdab5377a9b901b))",
+  "download_url": "https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/releases/download/v1.2.0/patches-1.2.0.mpp",
   "signature_download_url": "",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "public_key": "bP/vigb5xE0HwJpg7egVIRlIJpzZzJAd5LnaphatcQA="
 }
