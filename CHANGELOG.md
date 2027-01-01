@@ -1,3 +1,15 @@
+## [1.2.0](https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/compare/v1.1.0...v1.2.0) (2027-01-01)
+
+### ✨ New Features
+
+* add one-gesture Full Player log export ([3799a57](https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/commit/3799a57354cd138c7a611ee9a9acbd30b3acb6b1))
+
+### 🐛 Bug Fixes
+
+* correct debug log newline escaping ([d0eb42c](https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/commit/d0eb42c8b7a20d6891cadf9f66a5222b25809fdd))
+* correct newline escaping in debug log export ([6a77149](https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/commit/6a771490a272e762cd02b5940690e61f471b7f81))
+* detect expanded player reliably on 16.2.47.3 ([f3e54d4](https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/commit/f3e54d42f1c6f6ab370a18d80bdab5377a9b901b))
+
 ## [1.1.0](https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/compare/v1.0.5...v1.1.0) (2026-12-29)
 
 ### ✨ New Features
