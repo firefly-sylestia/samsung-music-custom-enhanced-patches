@@ -1,3 +1,13 @@
+## [1.3.0](https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/compare/v1.2.5...v1.3.0) (2027-01-01)
+
+### ✨ New Features
+
+* save debug logs as a .txt file and open the share sheet ([63ade39](https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/commit/63ade397021220e47afabef18f9652ee908cecb6))
+
+### 🐛 Bug Fixes
+
+* restore progress, seek and lyrics sync on Samsung Music 16.2.47.3 ([8fc303f](https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/commit/8fc303f9225861fe8c0529722e3d8234dbeebf3c))
+
 ## [1.2.5](https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/compare/v1.2.4...v1.2.5) (2027-01-01)
 
 ### 🐛 Bug Fixes
