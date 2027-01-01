@@ -1683,8 +1683,7 @@ public final class InlineLyricsExtension {
         }
 
         try {
-            Object syncedFlag = invoke(model, "I", new Class<?>[]{});
-            if (syncedFlag instanceof Boolean && !((Boolean) syncedFlag)) {
+            if (!isLyricsSynced(model)) {
                 renderPlainLyrics(model, textView);
                 return;
             }
@@ -2010,19 +2009,14 @@ public final class InlineLyricsExtension {
             if (candidate instanceof View) {
                 lyricsPanelNativeView = (View) candidate;
                 lyricsPanelNativeOriginalVisibility = lyricsPanelNativeView.getVisibility();
-                // Keep the Samsung RecyclerView attached for its original row-click fallback.
-                // No parent, LayoutParams, header, or click listener is modified.
-                lyricsPanelNativeView.setVisibility(View.VISIBLE);
-                enableNativeSyncedLyrics(lyricsPanelNativeView);
-                try {
-                    invoke(lyricsController, "f", new Class<?>[] { long.class }, 0L);
-                } catch (Exception syncError) {
-                    Log.w(TAG, "Samsung internal lyrics ticker could not be restarted; independent ticker remains active",
-                        syncError);
+                // Keep Samsung's native LyricsView hidden while our full panel is open.
+                // Showing it too would draw two lyric layers on top of each other.
+                if (lyricsPanelNativeView.getVisibility() != View.GONE) {
+                    lyricsPanelNativeView.setVisibility(View.GONE);
                 }
             }
         } catch (Exception error) {
-            Log.e(TAG, "Could not prepare Samsung native LyricsView for seek fallback", error);
+            Log.w(TAG, "Could not read Samsung native LyricsView; keeping it untouched", error);
         }
 
         lyricsPanelOpen = true;
@@ -2286,8 +2280,11 @@ public final class InlineLyricsExtension {
         if (fullPlayer == null || LYRICS_PANEL_ROWS.isEmpty()) return;
 
         try {
-            Object syncedFlag = invoke(model, "I", new Class<?>[]{});
-            if (syncedFlag instanceof Boolean && !((Boolean) syncedFlag)) {
+            View nativeView = lyricsPanelNativeView;
+            if (nativeView != null && nativeView.getVisibility() == View.VISIBLE) {
+                nativeView.setVisibility(View.GONE);
+            }
+            if (!isLyricsSynced(model)) {
                 setActiveLyricsPanelRow(-1, -1);
                 return;
             }
@@ -3494,16 +3491,52 @@ public final class InlineLyricsExtension {
      * (player.k) -> player.k.b (player.source.v) -> source.position().
      */
     public static long readPlayerPositionMs() throws Exception {
-        Object service = readStaticField(
-            "com.samsung.android.app.musiclibrary.core.service.v3.a", "a"
-        );
-        Object playerRepository = readField(service, "b");
-        Object player = readField(playerRepository, "a");
-        Object source = readField(player, "b");
-        Object position = invoke(source, "position", new Class<?>[]{});
-        long value = ((Number) position).longValue();
-        latestPlayerPositionMs = value;
-        return value;
+        Exception primaryError = null;
+        try {
+            Object service = readStaticField(
+                "com.samsung.android.app.musiclibrary.core.service.v3.a", "a"
+            );
+            Object playerRepository = readField(service, "b");
+            Object player = readField(playerRepository, "a");
+            Object source = readField(player, "b");
+            Object position = invoke(source, "position", new Class<?>[]{});
+            long value = ((Number) position).longValue();
+            latestPlayerPositionMs = value;
+            return value;
+        } catch (Exception error) {
+            primaryError = error;
+        }
+
+        // Fallback: Samsung's hidden native SeekBar stores progress in milliseconds.
+        // This keeps the clock and lyrics synced even if the repository class cannot load.
+        long fallback = readNativeSeekBarPositionMs();
+        if (fallback >= 0L) {
+            latestPlayerPositionMs = fallback;
+            return fallback;
+        }
+        throw primaryError != null ? primaryError
+            : new IllegalStateException("Samsung player position unavailable");
+    }
+
+    private static long readNativeSeekBarPositionMs() {
+        ViewGroup root = fullPlayerRootRef.get();
+        if (root == null) return -1L;
+        SeekBar seekBar = findFirstSeekBar(root);
+        if (seekBar == null || seekBar.getMax() <= 0) return -1L;
+        return Math.max(0L, seekBar.getProgress());
+    }
+
+    private static SeekBar findFirstSeekBar(View view) {
+        if (view == null) return null;
+        if (view instanceof SeekBar) return (SeekBar) view;
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                SeekBar found = findFirstSeekBar(group.getChildAt(i));
+                if (found != null) return found;
+            }
+        }
+        return null;
     }
 
     private static Object readCompatField(Object target, String newName, String oldName)
@@ -3573,8 +3606,69 @@ public final class InlineLyricsExtension {
         field.set(target, value);
     }
 
+    /**
+     * Finds the Samsung app class loader. The extension runs in its own loader
+     * and cannot see Samsung classes with a bare Class.forName call.
+     */
+    private static ClassLoader findSamsungAppClassLoader() {
+        Object controller = activeFullPlayerController.get();
+        if (controller != null) {
+            ClassLoader loader = controller.getClass().getClassLoader();
+            if (loader != null) return loader;
+        }
+        Object model = lyricsModel;
+        if (model != null) {
+            ClassLoader loader = model.getClass().getClassLoader();
+            if (loader != null) return loader;
+        }
+        ViewGroup root = fullPlayerRootRef.get();
+        if (root != null) {
+            ClassLoader loader = root.getContext().getClassLoader();
+            if (loader != null) return loader;
+            Activity activity = findActivity(root.getContext());
+            if (activity != null) {
+                loader = activity.getClass().getClassLoader();
+                if (loader != null) return loader;
+            }
+            loader = root.getClass().getClassLoader();
+            if (loader != null) return loader;
+        }
+        return null;
+    }
+
+    private static Class<?> loadSamsungClass(String className) throws ClassNotFoundException {
+        ClassLoader loader = findSamsungAppClassLoader();
+        if (loader != null) {
+            try {
+                return Class.forName(className, false, loader);
+            } catch (ClassNotFoundException ignored) {
+            }
+        }
+        if (activeRoot != null) {
+            ClassLoader rootLoader = activeRoot.getContext().getClassLoader();
+            if (rootLoader != null && rootLoader != loader) {
+                try {
+                    return Class.forName(className, false, rootLoader);
+                } catch (ClassNotFoundException ignored) {
+                }
+            }
+        }
+        return Class.forName(className);
+    }
+
+    private static boolean isLyricsSynced(Object model) throws Exception {
+        try {
+            Object syncedFlag = invoke(model, "I", new Class<?>[]{});
+            return !(syncedFlag instanceof Boolean) || (Boolean) syncedFlag;
+        } catch (NoSuchMethodException missingInThisBuild) {
+            // Samsung Music 16.2.47.3 has no zero-argument I() on parser.g.
+            // The model delivered by LyricsController is already the synced model.
+            return true;
+        }
+    }
+
     private static Object readStaticField(String className, String fieldName) throws Exception {
-        Class<?> type = Class.forName(className);
+        Class<?> type = loadSamsungClass(className);
         Field field = findField(type, fieldName);
         return field.get(null);
     }

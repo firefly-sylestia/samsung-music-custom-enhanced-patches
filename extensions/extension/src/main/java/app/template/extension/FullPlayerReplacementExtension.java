@@ -146,10 +146,12 @@ public final class FullPlayerReplacementExtension {
     private static final class BackgroundRecord {
         final View view;
         final Drawable background;
+        Drawable applied;
 
         BackgroundRecord(View view) {
             this.view = view;
             this.background = view.getBackground();
+            this.applied = this.background;
         }
     }
 
@@ -489,10 +491,8 @@ public final class FullPlayerReplacementExtension {
             Context artworkContext = state.surface == null
                 ? (state.root.get() == null ? null : state.root.get().getContext())
                 : state.surface.getContext();
-            ClassLoader artworkLoader = artworkContext == null
-                ? null : artworkContext.getClassLoader();
             String artworkUri = resolveSamsungArtworkUri(
-                cpAttrs, audioId, albumId, artworkLoader
+                cpAttrs, audioId, albumId, collectAppClassLoaders(state, artworkContext)
             );
             if (TextUtils.isEmpty(artworkUri)) {
                 artworkUri = firstNonEmpty(
@@ -503,8 +503,18 @@ public final class FullPlayerReplacementExtension {
             }
             if (TextUtils.isEmpty(artworkUri)) {
                 Log.w("SMusicFP", "METADATA_ARTWORK_URI_EMPTY audioId=" + audioId
-                    + " cpAttrs=" + cpAttrs + " albumId=" + albumId);
-                artworkUri = "";
+                    + " cpAttrs=" + cpAttrs + " albumId=" + albumId
+                    + "; falling back to native album artwork");
+                state.currentAudioId = audioId;
+                state.artworkMetadataAuthoritative = false;
+                state.artworkLookupInFlight = false;
+                state.artworkLookupComplete = true;
+                state.artworkMissing = false;
+                state.requestedArtworkUri = "";
+                scheduleArtworkRefresh(state, state.trackGeneration, 0L);
+                scheduleArtworkRefresh(state, state.trackGeneration, 120L);
+                scheduleArtworkRefresh(state, state.trackGeneration, 360L);
+                return;
             }
 
             state.currentAudioId = audioId;
@@ -555,18 +565,17 @@ public final class FullPlayerReplacementExtension {
                     state.artworkLookupInFlight = false;
                     state.artworkLookupComplete = true;
                     if (loaded == null || loaded.isRecycled()) {
-                        state.artworkMissing = true;
-                        state.hasRealArtwork = false;
-                        Bitmap previous = state.lastArtworkBitmap;
-                        state.lastArtworkBitmap = null;
+                        state.artworkLookupInFlight = false;
+                        state.artworkLookupComplete = true;
+                        state.artworkMetadataAuthoritative = false;
+                        state.artworkMissing = false;
+                        state.requestedArtworkUri = "";
                         state.lastArtworkDrawable = null;
                         state.lastArtworkTrackGeneration = generation;
-                        installNoArtworkPlaceholder(state, previous);
-                        animateArtworkPalette(
-                            state, Color.rgb(76, 91, 108), Color.rgb(36, 47, 62)
-                        );
                         Log.i("SMusicFP", "METADATA_ARTWORK_NONE audioId=" + audioId
-                            + "; switched to neutral music-note placeholder");
+                            + "; falling back to native album artwork");
+                        scheduleArtworkRefresh(state, generation, 0L);
+                        scheduleArtworkRefresh(state, generation, 150L);
                         return;
                     }
 
@@ -912,23 +921,64 @@ public final class FullPlayerReplacementExtension {
         return null;
     }
 
+    private static ClassLoader[] collectAppClassLoaders(PlayerState state, Context context) {
+        ArrayList<ClassLoader> loaders = new ArrayList<>();
+        Object controller = state == null || state.controller == null
+            ? null : state.controller.get();
+        if (controller != null) addLoader(loaders, controller.getClass().getClassLoader());
+        if (context != null) {
+            addLoader(loaders, context.getClassLoader());
+            Activity activity = findActivity(context);
+            if (activity != null) addLoader(loaders, activity.getClass().getClassLoader());
+        }
+        ViewGroup root = state == null ? null : state.root.get();
+        if (root != null) {
+            addLoader(loaders, root.getContext().getClassLoader());
+            View title = root.findViewById(TITLE_ID);
+            if (title != null) addLoader(loaders, title.getClass().getClassLoader());
+            View album = root.findViewById(ALBUM_TRANSITION_ID);
+            if (album != null) addLoader(loaders, album.getClass().getClassLoader());
+        }
+        addLoader(loaders, FullPlayerReplacementExtension.class.getClassLoader());
+        return loaders.toArray(new ClassLoader[0]);
+    }
+
+    private static void addLoader(ArrayList<ClassLoader> loaders, ClassLoader loader) {
+        if (loader == null) return;
+        for (ClassLoader existing : loaders) {
+            if (existing == loader) return;
+        }
+        loaders.add(loader);
+    }
+
     private static String resolveSamsungArtworkUri(
-        int cpAttrs, long audioId, long albumId, ClassLoader appLoader
+        int cpAttrs, long audioId, long albumId, ClassLoader[] appLoaders
     ) {
-        try {
-            // The extension bundle loader cannot see Samsung app classes.
-            // Resolve this class through the activity's app class loader.
-            Class<?> loader;
-            try {
-                loader = Class.forName(
-                    "com.samsung.android.app.musiclibrary.ui.imageloader.a",
-                    true, appLoader
-                );
-            } catch (Throwable appLoaderFailed) {
-                loader = Class.forName(
-                    "com.samsung.android.app.musiclibrary.ui.imageloader.a"
-                );
+        String className = "com.samsung.android.app.musiclibrary.ui.imageloader.a";
+        Class<?> loader = null;
+        Throwable lastError = null;
+        if (appLoaders != null) {
+            for (ClassLoader candidate : appLoaders) {
+                if (candidate == null) continue;
+                try {
+                    loader = Class.forName(className, false, candidate);
+                    if (loader != null) break;
+                } catch (Throwable error) {
+                    lastError = error;
+                }
             }
+        }
+        if (loader == null) {
+            try {
+                loader = Class.forName(className);
+            } catch (Throwable error) {
+                if (lastError != null) lastError.addSuppressed(error);
+                Log.e("SMusicFP", "Samsung imageloader.a.d(cpAttrs,audioId,albumId) failed",
+                    lastError == null ? error : lastError);
+                return null;
+            }
+        }
+        try {
             for (Method method : loader.getDeclaredMethods()) {
                 Class<?>[] parameters = method.getParameterTypes();
                 if (!method.getName().equals("d") || parameters.length != 3
@@ -2535,6 +2585,7 @@ public final class FullPlayerReplacementExtension {
         private final Paint discPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private Bitmap snapshot;
         private int lastSignature = Integer.MIN_VALUE;
+        private int lastSyncState = Integer.MIN_VALUE;
         private ImageView iconImage;
 
         NativeActionMirror(
@@ -2560,19 +2611,28 @@ public final class FullPlayerReplacementExtension {
             if (iconTarget == null || clickTarget == null) return;
             int signature = nativeViewSignature(iconTarget)
                 + 31 * nativeViewSignature(clickTarget);
-            if (force || snapshot == null || signature != lastSignature) {
+            boolean snapshotChanged = force || snapshot == null || signature != lastSignature;
+            if (snapshotChanged) {
                 if (!playPause && !favorite) captureNativeIcon();
                 lastSignature = signature;
             }
-            setEnabled(iconTarget.isEnabled() && clickTarget.isEnabled());
-            setSelected(iconTarget.isSelected() || clickTarget.isSelected());
-            setActivated(iconTarget.isActivated() || clickTarget.isActivated());
-            setAlpha(isEnabled() ? 1.0f : 0.42f);
             if (favorite && state.isFavorite == null) state.isFavorite = Boolean.FALSE;
             if (playPause && !state.playbackStateKnown) {
                 Boolean inferred = readIsPlayingFromView(iconTarget);
                 if (inferred != null) state.isPlaying = inferred;
             }
+            boolean enabled = iconTarget.isEnabled() && clickTarget.isEnabled();
+            boolean selected = iconTarget.isSelected() || clickTarget.isSelected();
+            boolean activated = iconTarget.isActivated() || clickTarget.isActivated();
+            int syncState = (enabled ? 1 : 0) | (selected ? 2 : 0) | (activated ? 4 : 0)
+                | (Boolean.TRUE.equals(state.isPlaying) ? 8 : 0)
+                | (Boolean.TRUE.equals(state.isFavorite) ? 16 : 0);
+            if (!snapshotChanged && syncState == lastSyncState) return;
+            lastSyncState = syncState;
+            setEnabled(enabled);
+            setSelected(selected);
+            setActivated(activated);
+            setAlpha(enabled ? 1.0f : 0.42f);
             invalidate();
         }
 
@@ -3228,10 +3288,10 @@ public final class FullPlayerReplacementExtension {
             frameParams.width = dp(context, frameWidthDp);
             frameParams.height = dp(context, frameHeightDp);
             state.artworkFrame.setLayoutParams(frameParams);
+            Log.i("SMusicFP", "ARTWORK_LAYOUT sizeDp=" + artDp
+                + " screenWidthDp=" + widthDp
+                + " widthPercent=" + (100.0f * artDp / widthDp));
         }
-        Log.i("SMusicFP", "ARTWORK_LAYOUT sizeDp=" + artDp
-            + " screenWidthDp=" + widthDp
-            + " widthPercent=" + (100.0f * artDp / widthDp));
     }
 
     /**
@@ -3344,19 +3404,35 @@ public final class FullPlayerReplacementExtension {
             || text.equals("choose playlist");
     }
 
-    private static void setRecordedBackground(
+    private static boolean setRecordedBackground(
         PlayerState state, View view, Drawable background
     ) {
-        if (state == null || view == null) return;
-        boolean alreadyRecorded = false;
+        if (state == null || view == null) return false;
+        BackgroundRecord existing = null;
         for (BackgroundRecord record : state.backgroundRecords) {
             if (record.view == view) {
-                alreadyRecorded = true;
+                existing = record;
                 break;
             }
         }
-        if (!alreadyRecorded) state.backgroundRecords.add(new BackgroundRecord(view));
+        if (existing != null && existing.applied == view.getBackground()) {
+            if (isTransparentColorDrawable(background)
+                && isTransparentColorDrawable(existing.applied)) return false;
+            if (background == existing.applied) return false;
+        }
+        if (existing == null) {
+            BackgroundRecord record = new BackgroundRecord(view);
+            state.backgroundRecords.add(record);
+            existing = record;
+        }
+        existing.applied = background;
         view.setBackground(background);
+        return true;
+    }
+
+    private static boolean isTransparentColorDrawable(Drawable drawable) {
+        return drawable instanceof ColorDrawable
+            && ((ColorDrawable) drawable).getColor() == Color.TRANSPARENT;
     }
 
     private static void applyTransparentSystemBars(PlayerState state) {
@@ -3460,7 +3536,10 @@ public final class FullPlayerReplacementExtension {
             && (SamsungMusicCompat.isLegacy()
                 ? screenHeight > 0 && root.getHeight() > expandedThresholdPx
                 : root.getHeight() > expandedThresholdPx);
-        boolean collapsing = expanded
+        // On 16.2.47.3 the transition branch can report drift while the Full
+        // Player is still open. Do not evaluate that check per frame or hide
+        // the custom surface then; otherwise the native layers show as blank.
+        boolean collapsing = SamsungMusicCompat.isLegacy() && expanded
             && (root.getTranslationY() > 0.5f
                 || root.getAlpha() < 0.99f
                 || root.getScaleX() < 0.98f
@@ -3468,10 +3547,6 @@ public final class FullPlayerReplacementExtension {
                 || (state.expandedRootHeight > 0
                     && root.getHeight() < state.expandedRootHeight * 0.94f)
                 || isNativeAlbumTransitionDrifting(root));
-        // On 16.2.47.3 the transition branch can report drift while the Full
-        // Player is still open. Do not hide the custom surface then; otherwise
-        // the native transparent layers show as a blank screen.
-        if (!SamsungMusicCompat.isLegacy()) collapsing = false;
         boolean queueLayerActive = state.queueLayerActive;
         int wanted = queueLayerActive ? View.GONE
             : (expanded && !collapsing) ? View.VISIBLE : View.INVISIBLE;
@@ -3544,14 +3619,16 @@ public final class FullPlayerReplacementExtension {
 
             boolean artworkPending = state.artworkLookupInFlight
                 || (state.artworkMetadataAuthoritative && !state.artworkLookupComplete);
-            ImageView source = artworkPending || state.artworkMissing
-                || state.artworkMetadataAuthoritative
-                ? null : findAlbumArtwork(state);
+            boolean canSearchNative = !artworkPending
+                && (!state.artworkMissing || forceArtwork)
+                && (!state.hasRealArtwork || forceArtwork
+                    || state.lastArtworkTrackGeneration != state.trackGeneration);
+            ImageView source = canSearchNative ? findAlbumArtwork(state) : null;
             Drawable drawable = source == null ? null : source.getDrawable();
             if (source != null && drawable != null
-                && (forceArtwork
-                    || state.lastArtworkTrackGeneration != state.trackGeneration
+                && (state.lastArtworkTrackGeneration != state.trackGeneration
                     || drawable != state.lastArtworkDrawable
+                    || state.lastArtworkBitmap == null
                     || state.artworkImage.getDrawable() == null)) {
                 int captureGeneration = state.trackGeneration;
                 Bitmap bitmap = snapshotArtwork(source);
@@ -3561,6 +3638,7 @@ public final class FullPlayerReplacementExtension {
                     state.lastArtworkDrawable = drawable;
                     state.lastArtworkTrackGeneration = captureGeneration;
                     state.hasRealArtwork = true;
+                    state.artworkMissing = false;
                     installArtworkWithCrossfade(state, bitmap, previous);
                     applyArtworkPalette(state, bitmap);
                     Log.i("SMusicFP", "TRACK_ARTWORK_BOUND generation=" + captureGeneration
@@ -3570,6 +3648,14 @@ public final class FullPlayerReplacementExtension {
                 } else if (bitmap != null) {
                     bitmap.recycle();
                 }
+            } else if (source == null && !artworkPending && !state.hasRealArtwork
+                && !state.artworkMissing && !state.artworkMetadataAuthoritative) {
+                state.artworkMissing = true;
+                installNoArtworkPlaceholder(state, state.lastArtworkBitmap);
+                animateArtworkPalette(
+                    state, Color.rgb(76, 91, 108), Color.rgb(36, 47, 62)
+                );
+                Log.i("SMusicFP", "ARTWORK_NATIVE_FALLBACK_NONE; switched to neutral placeholder");
             }
 
             synchronizeSeekMirror(state);
@@ -3623,13 +3709,15 @@ public final class FullPlayerReplacementExtension {
         SeekBar mirror = state.mirrorSeekBar;
         int max = Math.max(1, state.durationMs);
         int liveProgress = readLivePositionProgress(state, max);
-        mirror.setMax(max);
-        mirror.setSecondaryProgress(nativeSeek.getSecondaryProgress());
-        mirror.setEnabled(state.durationKnown && nativeSeek.isEnabled());
+        if (mirror.getMax() != max) mirror.setMax(max);
+        int secondary = nativeSeek.getSecondaryProgress();
+        if (mirror.getSecondaryProgress() != secondary) mirror.setSecondaryProgress(secondary);
+        boolean enabled = state.durationKnown && nativeSeek.isEnabled();
+        if (mirror.isEnabled() != enabled) mirror.setEnabled(enabled);
 
         long now = SystemClock.uptimeMillis();
         if (state.isUserSeeking || now < state.seekSyncHoldUntilUptimeMs) {
-            mirror.setProgress(Math.min(max, state.pendingSeekProgress));
+            setSeekProgressIfChanged(mirror, Math.min(max, state.pendingSeekProgress));
             return;
         }
 
@@ -3644,7 +3732,7 @@ public final class FullPlayerReplacementExtension {
             } else if (SystemClock.uptimeMillis() < state.seekSyncDeadlineUptimeMs) {
                 // Keep the committed position until the live player source catches up.
                 // Do not let the hidden OEM SeekBar's stale 0 progress overwrite the mirror.
-                mirror.setProgress(target);
+                setSeekProgressIfChanged(mirror, target);
                 return;
             } else {
                 state.hasPendingSeek = false;
@@ -3654,7 +3742,17 @@ public final class FullPlayerReplacementExtension {
             }
         }
 
-        mirror.setProgress(liveProgress);
+        setSeekProgressIfChanged(mirror, liveProgress);
+    }
+
+    private static void setSeekProgressIfChanged(SeekBar bar, int progress) {
+        if (bar != null && bar.getProgress() != progress) bar.setProgress(progress);
+    }
+
+    private static void setTimeTextIfChanged(TextView view, String value) {
+        if (view != null && !android.text.TextUtils.equals(value, view.getText())) {
+            view.setText(value);
+        }
     }
 
     private static void updateTimeLabels(PlayerState state) {
@@ -3667,15 +3765,15 @@ public final class FullPlayerReplacementExtension {
         int durationMs = Math.max(0, state.durationMs);
         if (state.isUserSeeking || state.hasPendingSeek
             || SystemClock.uptimeMillis() < state.seekSyncHoldUntilUptimeMs) {
-            state.elapsedText.setText(formatTime(state.pendingSeekProgress));
-            state.durationText.setText(formatTime(durationMs));
+            setTimeTextIfChanged(state.elapsedText, formatTime(state.pendingSeekProgress));
+            setTimeTextIfChanged(state.durationText, formatTime(durationMs));
             return;
         }
 
         if (state.nativeSeekBar != null) {
             int liveProgress = readLivePositionProgress(state, Math.max(1, durationMs));
-            state.elapsedText.setText(formatTime(liveProgress));
-            state.durationText.setText(formatTime(durationMs));
+            setTimeTextIfChanged(state.elapsedText, formatTime(liveProgress));
+            setTimeTextIfChanged(state.durationText, formatTime(durationMs));
         }
     }
 
@@ -3690,7 +3788,7 @@ public final class FullPlayerReplacementExtension {
                 updateSurfaceStackGeometry(state);
                 updateExpandedVisibility(state);
                 enforceNativeHidden(state);
-                if (now - state.lastTransitionSuppressionUptimeMs >= 80L) {
+                if (now - state.lastTransitionSuppressionUptimeMs >= 250L) {
                     ViewGroup playerRoot = state.root.get();
                     makeExplicitToolbarContainersTransparent(state, playerRoot);
                     ViewGroup lyricsSearchRoot = state.sceneHost.get();
@@ -3698,7 +3796,7 @@ public final class FullPlayerReplacementExtension {
                         lyricsSearchRoot == null ? playerRoot : lyricsSearchRoot);
                     state.lastTransitionSuppressionUptimeMs = now;
                 }
-                if (now - state.lastQueueCheckUptimeMs >= 80L) {
+                if (now - state.lastQueueCheckUptimeMs >= 160L) {
                     updateQueueLayerVisibility(state);
                     state.lastQueueCheckUptimeMs = now;
                 }
@@ -3935,19 +4033,25 @@ public final class FullPlayerReplacementExtension {
             } catch (Throwable ignored) {
             }
         }
-        String label = view instanceof TextView
-            ? String.valueOf(((TextView) view).getText()).trim()
-                .replaceAll("\\s+", " ").toLowerCase(java.util.Locale.ROOT)
-            : "";
+        String label = "";
+        if (view instanceof TextView) {
+            CharSequence raw = ((TextView) view).getText();
+            if (raw != null) {
+                label = raw.toString().trim().toLowerCase(java.util.Locale.ROOT);
+            }
+        }
         boolean idMatch = name.equals("lyric_title") || name.equals("lyrics_title")
             || (name.contains("lyric") && (name.contains("title") || name.contains("sync")));
-        boolean textMatch = label.contains("synced lyric");
+        boolean textMatch = label.contains("synced") && label.contains("lyric");
         if (idMatch || textMatch) {
+            boolean changed = view.getVisibility() != View.INVISIBLE || view.getAlpha() != 0.0f;
             hideNative(state, view);
-            Log.i("SMusicFP", "NATIVE_LYRICS_TITLE_SUPPRESSED idName="
-                + (name.isEmpty() ? "<no-resource-id>" : name)
-                + " id=0x" + Integer.toHexString(view.getId())
-                + " text=" + label + " view=" + describeView(view));
+            if (changed) {
+                Log.i("SMusicFP", "NATIVE_LYRICS_TITLE_SUPPRESSED idName="
+                    + (name.isEmpty() ? "<no-resource-id>" : name)
+                    + " id=0x" + Integer.toHexString(view.getId())
+                    + " text=" + label + " view=" + describeView(view));
+            }
             return;
         }
         if (view instanceof ViewGroup) {
@@ -4006,9 +4110,11 @@ public final class FullPlayerReplacementExtension {
             }
         }
         if (!recorded) state.hiddenViews.add(new HiddenViewRecord(view));
-        view.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        view.setAlpha(0.0f);
-        view.setVisibility(View.INVISIBLE);
+        if (view.getImportantForAccessibility() != View.IMPORTANT_FOR_ACCESSIBILITY_NO) {
+            view.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        }
+        if (view.getAlpha() != 0.0f) view.setAlpha(0.0f);
+        if (view.getVisibility() != View.INVISIBLE) view.setVisibility(View.INVISIBLE);
     }
 
     private static void enforceNativeHidden(PlayerState state) {
@@ -4431,9 +4537,13 @@ public final class FullPlayerReplacementExtension {
             || resourceName.contains("appbar");
         boolean appBarClass = className.contains("appbarlayout");
         if (namedToolbar || appBarClass) {
-            setRecordedBackground(state, view, new ColorDrawable(Color.TRANSPARENT));
-            Log.i("SMusicFP", "EXPLICIT_TOOLBAR_TRANSPARENT view=" + describeView(view)
-                + " resourceName=" + resourceName);
+            boolean changed = setRecordedBackground(
+                state, view, new ColorDrawable(Color.TRANSPARENT)
+            );
+            if (changed) {
+                Log.i("SMusicFP", "EXPLICIT_TOOLBAR_TRANSPARENT view=" + describeView(view)
+                    + " resourceName=" + resourceName);
+            }
             ViewParent parent = view.getParent();
             if (parent instanceof View && parent != root) {
                 View wrapper = (View) parent;
@@ -4446,9 +4556,13 @@ public final class FullPlayerReplacementExtension {
                 if (height > 0 && height <= dp(root.getContext(), 128)
                     && top <= dp(root.getContext(), 152)
                     && top + height <= dp(root.getContext(), 190)) {
-                    setRecordedBackground(state, wrapper, new ColorDrawable(Color.TRANSPARENT));
-                    Log.i("SMusicFP", "EXPLICIT_TOOLBAR_WRAPPER_TRANSPARENT view="
-                        + describeView(wrapper));
+                    boolean wrapperChanged = setRecordedBackground(
+                        state, wrapper, new ColorDrawable(Color.TRANSPARENT)
+                    );
+                    if (wrapperChanged) {
+                        Log.i("SMusicFP", "EXPLICIT_TOOLBAR_WRAPPER_TRANSPARENT view="
+                            + describeView(wrapper));
+                    }
                 }
             }
         }
@@ -4601,9 +4715,55 @@ public final class FullPlayerReplacementExtension {
             Log.i("SMusicFP", "ARTWORK_SOURCE transitionFallback="
                 + describeView(transition) + " image=" + describeView(source));
         } else {
-            Log.w(TAG, "Current album pager item and album transition host have no active cover");
+            source = findRootAlbumArtwork(state, root);
+            if (source != null) {
+                Log.i("SMusicFP", "ARTWORK_SOURCE rootFallback image="
+                    + describeView(source));
+            } else {
+                Log.w(TAG, "Current album pager item and album transition host have no active cover");
+            }
         }
         return source;
+    }
+
+    /** Last-resort cover lookup inside Samsung's native player tree. */
+    private static ImageView findRootAlbumArtwork(PlayerState state, ViewGroup root) {
+        if (state == null || root == null) return null;
+        int minSize = dp(root.getContext(), 140);
+        ImageView[] best = new ImageView[] {null};
+        long[] area = new long[] {0L};
+        findLargeArtworkForFallback(root, best, area, minSize);
+        return best[0];
+    }
+
+    private static void findLargeArtworkForFallback(
+        View view, ImageView[] best, long[] area, int minSize
+    ) {
+        if (view == null) return;
+        if (view instanceof ImageView) {
+            ImageView image = (ImageView) view;
+            long candidateArea = (long) image.getWidth() * (long) image.getHeight();
+            if (image.isAttachedToWindow() && image.getDrawable() != null
+                && image.getWidth() >= minSize && image.getHeight() >= minSize
+                && candidateArea > area[0]) {
+                Drawable drawable = image.getDrawable();
+                if (drawable instanceof android.graphics.drawable.BitmapDrawable) {
+                    Bitmap candidate =
+                        ((android.graphics.drawable.BitmapDrawable) drawable).getBitmap();
+                    if (candidate == null || candidate.isRecycled()) return;
+                }
+                best[0] = image;
+                area[0] = candidateArea;
+            }
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                findLargeArtworkForFallback(
+                    group.getChildAt(i), best, area, minSize
+                );
+            }
+        }
     }
 
     private static View findCurrentPagerPage(View pager) {
@@ -5184,26 +5344,21 @@ public final class FullPlayerReplacementExtension {
                 type = type.getSuperclass();
             }
         }
-        try {
-            return Class.forName(
-                "androidx.constraintlayout.widget.ConstraintLayout$LayoutParams",
-                true, parent.getClass().getClassLoader()
-            );
-        } catch (ClassNotFoundException classFromParentMissing) {
-            Log.e("SMusicFP", "LAYOUT_PARAMS parent class loader could not resolve "
-                + "ConstraintLayout.LayoutParams; trying extension class loader",
-                classFromParentMissing);
+        String name = "androidx.constraintlayout.widget.ConstraintLayout$LayoutParams";
+        ArrayList<ClassLoader> loaders = new ArrayList<>();
+        Activity activity = findActivity(parent.getContext());
+        if (activity != null) addLoader(loaders, activity.getClass().getClassLoader());
+        addLoader(loaders, parent.getContext().getClassLoader());
+        addLoader(loaders, parent.getClass().getClassLoader());
+        addLoader(loaders, FullPlayerReplacementExtension.class.getClassLoader());
+        for (ClassLoader loader : loaders) {
             try {
-                return Class.forName(
-                    "androidx.constraintlayout.widget.ConstraintLayout$LayoutParams",
-                    true, FullPlayerReplacementExtension.class.getClassLoader()
-                );
-            } catch (ClassNotFoundException missing) {
-                Log.e("SMusicFP", "LAYOUT_PARAMS ConstraintLayout params class not on classpath",
-                    missing);
-                return null;
+                return Class.forName(name, false, loader);
+            } catch (Throwable ignored) {
             }
         }
+        Log.w("SMusicFP", "LAYOUT_PARAMS ConstraintLayout params class not found; using generic params");
+        return null;
     }
 
     private static void setConstraint(Object params, String fieldName, int value)
