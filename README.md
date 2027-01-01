@@ -71,7 +71,7 @@ When you add the GitHub repository as a remote source, Morphe Manager can retrie
 ## Patch catalogue
 
 <!-- PATCHES_START -->
-> **[v1.2.0](https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/releases/tag/v1.2.0)**&nbsp;&nbsp;&middot;&nbsp;&nbsp;`main`&nbsp;&nbsp;&middot;&nbsp;&nbsp;**5 patches** across **1 app**&nbsp;&nbsp;&middot;&nbsp;&nbsp;[Full details](PATCHES.md)
+> **[v1.2.1](https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/releases/tag/v1.2.1)**&nbsp;&nbsp;&middot;&nbsp;&nbsp;`main`&nbsp;&nbsp;&middot;&nbsp;&nbsp;**5 patches** across **1 app**&nbsp;&nbsp;&middot;&nbsp;&nbsp;[Full details](PATCHES.md)
 
 | # | App | Patches | Version | Package |
 |---|---|---|---|---|

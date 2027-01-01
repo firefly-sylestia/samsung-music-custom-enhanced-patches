@@ -1,3 +1,9 @@
+## [1.2.1](https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/compare/v1.2.0...v1.2.1) (2027-01-01)
+
+### 🐛 Bug Fixes
+
+* stop Full Player blank screen and resolve Samsung artwork class loader ([3e45daa](https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/commit/3e45daa915724548a1dee07f69c2f9bc96caf194))
+
 ## [1.2.0](https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/compare/v1.1.0...v1.2.0) (2027-01-01)
 
 ### ✨ New Features
