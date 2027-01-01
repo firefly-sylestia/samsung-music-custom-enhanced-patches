@@ -2691,6 +2691,7 @@ public final class InlineLyricsExtension {
 
     private static final String SETTINGS_CATEGORY_KEY = "happy_man_category";
     private static final String SETTINGS_ENTRY_KEY = "happy_man_patches";
+    private static final String SETTINGS_LOGS_ENTRY_KEY = "happy_man_debug_logs";
     private static final String SETTINGS_PREFS = "happyman_patches";
 
     /** Shared switch: false restores Samsung's original Full Player. */
@@ -2753,6 +2754,17 @@ public final class InlineLyricsExtension {
                 setField(entry, "g", Integer.MAX_VALUE - 99);
                 invokeCompat(category, "K", "G", new Class<?>[]{preferenceClass}, entry);
             }
+            Object logsEntry = invokeCompat(
+                screen, "L", "H", new Class<?>[]{CharSequence.class}, SETTINGS_LOGS_ENTRY_KEY
+            );
+            if (logsEntry == null) {
+                logsEntry = preferenceClass.getConstructor(Context.class).newInstance(context);
+                setCompatField(logsEntry, "m", "l", SETTINGS_LOGS_ENTRY_KEY);
+                setField(logsEntry, "h", "Debug logs");
+                setField(logsEntry, "i", "Copy or clear the app log for troubleshooting.");
+                setField(logsEntry, "g", Integer.MAX_VALUE - 96);
+                invokeCompat(category, "K", "G", new Class<?>[]{preferenceClass}, logsEntry);
+            }
             Log.i(TAG, "Happy Man settings installed using obfuscated Preference APIs");
         } catch (Throwable error) {
             Log.e(TAG, "Could not install Happy Man settings entry", error);
@@ -2776,15 +2788,74 @@ public final class InlineLyricsExtension {
         if (fragment == null || preference == null) return false;
         try {
             Object key = readCompatField(preference, "m", "l");
-            if (!SETTINGS_ENTRY_KEY.equals(key)) return false;
             Context context = (Context) readField(preference, "a");
             if (context == null) return false;
+            if (SETTINGS_LOGS_ENTRY_KEY.equals(key)) {
+                showDebugLogsDialog(context);
+                return true;
+            }
+            if (!SETTINGS_ENTRY_KEY.equals(key)) return false;
             showGlassSettingsDialog(context);
             return true;
         } catch (Throwable error) {
             Log.e(TAG, "Happy Man settings click failed; forwarding to Samsung", error);
             return false;
         }
+    }
+
+    private static void showDebugLogsDialog(Context context) {
+        LinearLayout content = new LinearLayout(context);
+        content.setOrientation(LinearLayout.VERTICAL);
+        int horizontalPadding = dp(context, 22);
+        content.setPadding(horizontalPadding, dp(context, 14), horizontalPadding, dp(context, 10));
+
+        TextView heading = new TextView(context);
+        heading.setText("Debug logs");
+        heading.setTextSize(20);
+        heading.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        content.addView(heading, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ));
+
+        TextView subtitle = new TextView(context);
+        subtitle.setText("Copy the app log to share a problem, or clear old log entries.");
+        subtitle.setTextSize(12);
+        subtitle.setAlpha(0.72f);
+        LinearLayout.LayoutParams subtitleParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        subtitleParams.topMargin = dp(context, 3);
+        subtitleParams.bottomMargin = dp(context, 12);
+        content.addView(subtitle, subtitleParams);
+
+        android.widget.Button copyLogButton = new android.widget.Button(context);
+        copyLogButton.setText("Copy log");
+        copyLogButton.setAllCaps(false);
+        copyLogButton.setTextSize(14);
+        copyLogButton.setContentDescription("Copy debug log to clipboard");
+        copyLogButton.setOnClickListener(view ->
+            FullPlayerReplacementExtension.copyDebugLogs(context));
+        content.addView(copyLogButton, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ));
+
+        android.widget.Button clearLogButton = new android.widget.Button(context);
+        clearLogButton.setText("Clear log");
+        clearLogButton.setAllCaps(false);
+        clearLogButton.setTextSize(14);
+        clearLogButton.setContentDescription("Clear device debug log");
+        clearLogButton.setOnClickListener(view ->
+            FullPlayerReplacementExtension.clearDebugLogs(context));
+        content.addView(clearLogButton, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ));
+
+        AlertDialog dialog = new AlertDialog.Builder(context)
+            .setView(content)
+            .setNegativeButton("Close", null)
+            .create();
+        dialog.setOnShowListener(ignored -> applyOneUiDialogStyle(dialog, context));
+        dialog.show();
     }
 
     private static void showGlassSettingsDialog(Context context) {
@@ -2824,46 +2895,6 @@ public final class InlineLyricsExtension {
         );
         subtitleParams.topMargin = dp(context, 3);
         content.addView(subtitle, subtitleParams);
-
-        LinearLayout logRow = new LinearLayout(context);
-        logRow.setOrientation(LinearLayout.HORIZONTAL);
-        logRow.setGravity(Gravity.CENTER_VERTICAL);
-        LinearLayout.LayoutParams logRowParams = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        );
-        logRowParams.topMargin = dp(context, 8);
-        logRowParams.bottomMargin = dp(context, 4);
-
-        android.widget.Button copyLogButton = new android.widget.Button(context);
-        copyLogButton.setText("Copy log");
-        copyLogButton.setAllCaps(false);
-        copyLogButton.setTextSize(12);
-        copyLogButton.setMinimumHeight(0);
-        copyLogButton.setPadding(dp(context, 8), dp(context, 4), dp(context, 8), dp(context, 4));
-        copyLogButton.setContentDescription("Copy debug log to clipboard");
-        copyLogButton.setOnClickListener(view ->
-            FullPlayerReplacementExtension.copyDebugLogs(context));
-        LinearLayout.LayoutParams copyLogParams = new LinearLayout.LayoutParams(
-            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
-        );
-        copyLogParams.rightMargin = dp(context, 4);
-        logRow.addView(copyLogButton, copyLogParams);
-
-        android.widget.Button clearLogButton = new android.widget.Button(context);
-        clearLogButton.setText("Clear log");
-        clearLogButton.setAllCaps(false);
-        clearLogButton.setTextSize(12);
-        clearLogButton.setMinimumHeight(0);
-        clearLogButton.setPadding(dp(context, 8), dp(context, 4), dp(context, 8), dp(context, 4));
-        clearLogButton.setContentDescription("Clear device debug log");
-        clearLogButton.setOnClickListener(view ->
-            FullPlayerReplacementExtension.clearDebugLogs(context));
-        LinearLayout.LayoutParams clearLogParams = new LinearLayout.LayoutParams(
-            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
-        );
-        clearLogParams.leftMargin = dp(context, 4);
-        logRow.addView(clearLogButton, clearLogParams);
-        content.addView(logRow, logRowParams);
 
         GlassPreviewView preview = new GlassPreviewView(context);
         preview.setContentDescription("Live Mini Player appearance preview");
