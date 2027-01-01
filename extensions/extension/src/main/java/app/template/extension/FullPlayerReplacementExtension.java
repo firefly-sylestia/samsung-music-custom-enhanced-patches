@@ -5,6 +5,12 @@ import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.content.Context;
 import android.content.ContextWrapper;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.widget.Toast;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.io.IOException;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
@@ -1442,6 +1448,13 @@ public final class FullPlayerReplacementExtension {
         Log.i("SMusicFP", "SURFACE_CREATED parent=" + describeView(surfaceHost)
             + " surface=" + describeView(state.surface)
             + " lp=" + describeLayoutParams(state.surface));
+        // Long-press the visible native toolbar to export the relevant runtime
+        // diagnostics without requiring ADB or a separate logcat app.
+        toolbarView.setOnLongClickListener(view -> {
+            copyDebugLogs(view.getContext());
+            return true;
+        });
+        Log.i("SMusicFP", "DEBUG_EXPORT_READY longPress=player_toolbar");
 
         // Keep all Samsung controls and the SeekBar in their original parents.
         // Hide only the original view objects; their ids, parents and listeners remain intact.
@@ -1517,6 +1530,57 @@ public final class FullPlayerReplacementExtension {
             + " parent=" + describeView(surfaceHost)
             + " lyricsCard=" + describeView(state.lyricsCard)
             + " topInsetPx=" + state.topInsetPx);
+    }
+
+    private static void copyDebugLogs(Context context) {
+        Log.i("SMusicFP", "DEBUG_EXPORT_REQUESTED");
+        final Context appContext = context.getApplicationContext();
+        Thread exporter = new Thread(() -> {
+            StringBuilder output = new StringBuilder();
+            output.append("Samsung Music Full Player diagnostics\\n")
+                .append("Android SDK: ").append(Build.VERSION.SDK_INT).append('\\n')
+                .append("Samsung Music compatibility: ")
+                .append(SamsungMusicCompat.isLegacy() ? "legacy" : "16.2.47.3/new").append('\\n')
+                .append("Logcat tags: SMusicFP, FullPlayerReplacement, FullPlayerLayout, InlineLyrics\\n\\n");
+            try {
+                Process process = Runtime.getRuntime().exec(new String[] {
+                    "logcat", "-d", "-v", "threadtime", "-t", "2500",
+                    "SMusicFP:V", "FullPlayerReplacement:V",
+                    "FullPlayerLayout:V", "InlineLyrics:V", "*:S"
+                });
+                try (BufferedReader reader = new BufferedReader(
+                    new InputStreamReader(process.getInputStream()))) {
+                    String line;
+                    while ((line = reader.readLine()) != null) {
+                        output.append(line).append('\\n');
+                    }
+                }
+                process.waitFor();
+            } catch (IOException | InterruptedException error) {
+                if (error instanceof InterruptedException) Thread.currentThread().interrupt();
+                output.append("\\nLOGCAT_EXPORT_ERROR: ")
+                    .append(error.getClass().getSimpleName()).append(": ")
+                    .append(error.getMessage());
+                Log.e("SMusicFP", "DEBUG_EXPORT_FAILED", error);
+            }
+            final String logs = output.toString();
+            MAIN.post(() -> {
+                ClipboardManager clipboard = (ClipboardManager)
+                    appContext.getSystemService(Context.CLIPBOARD_SERVICE);
+                if (clipboard != null) {
+                    clipboard.setPrimaryClip(ClipData.newPlainText(
+                        "Samsung Music Full Player diagnostics", logs));
+                    Toast.makeText(appContext,
+                        "Full Player logs copied. Paste them into ChatGPT.",
+                        Toast.LENGTH_LONG).show();
+                    Log.i("SMusicFP", "DEBUG_EXPORT_COPIED chars=" + logs.length());
+                } else {
+                    Toast.makeText(appContext, "Clipboard unavailable",
+                        Toast.LENGTH_LONG).show();
+                }
+            });
+        }, "SMusicFP-DebugExport");
+        exporter.start();
     }
 
     private static String describeLayoutParams(View view) {
