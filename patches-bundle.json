@@ -1,8 +1,8 @@
 {
-  "created_at": "2027-01-01T05:56:39",
-  "description": "## [1.2.0](https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/compare/v1.1.0...v1.2.0) (2027-01-01)\n\n### ✨ New Features\n\n* add one-gesture Full Player log export ([3799a57](https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/commit/3799a57354cd138c7a611ee9a9acbd30b3acb6b1))\n\n### 🐛 Bug Fixes\n\n* correct debug log newline escaping ([d0eb42c](https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/commit/d0eb42c8b7a20d6891cadf9f66a5222b25809fdd))\n* correct newline escaping in debug log export ([6a77149](https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/commit/6a771490a272e762cd02b5940690e61f471b7f81))\n* detect expanded player reliably on 16.2.47.3 ([f3e54d4](https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/commit/f3e54d42f1c6f6ab370a18d80bdab5377a9b901b))",
-  "download_url": "https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/releases/download/v1.2.0/patches-1.2.0.mpp",
+  "created_at": "2027-01-01T06:26:56",
+  "description": "## [1.2.1](https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/compare/v1.2.0...v1.2.1) (2027-01-01)\n\n### 🐛 Bug Fixes\n\n* stop Full Player blank screen and resolve Samsung artwork class loader ([3e45daa](https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/commit/3e45daa915724548a1dee07f69c2f9bc96caf194))",
+  "download_url": "https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/releases/download/v1.2.1/patches-1.2.1.mpp",
   "signature_download_url": "",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "public_key": "bP/vigb5xE0HwJpg7egVIRlIJpzZzJAd5LnaphatcQA="
 }
