@@ -5,12 +5,18 @@ import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.content.Context;
 import android.content.ContextWrapper;
-import android.content.ClipData;
-import android.content.ClipboardManager;
+import android.content.ContentValues;
+import android.content.Intent;
 import android.widget.Toast;
 import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.InputStreamReader;
 import java.io.IOException;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import android.os.Environment;
+import android.provider.MediaStore;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
@@ -1628,7 +1634,7 @@ public final class FullPlayerReplacementExtension {
         // Long-press the visible native toolbar to export the relevant runtime
         // diagnostics without requiring ADB or a separate logcat app.
         toolbarView.setOnLongClickListener(view -> {
-            copyDebugLogs(view.getContext());
+            saveDebugLogs(view.getContext());
             return true;
         });
         Log.i("SMusicFP", "DEBUG_EXPORT_READY longPress=player_toolbar");
@@ -1709,8 +1715,8 @@ public final class FullPlayerReplacementExtension {
             + " topInsetPx=" + state.topInsetPx);
     }
 
-    /** Copies the current process logcat so the log can be shared from Settings. */
-    public static void copyDebugLogs(Context context) {
+    /** Saves the current process logcat as a .txt file and offers the share sheet. */
+    public static void saveDebugLogs(Context context) {
         if (context == null) return;
         Log.i("SMusicFP", "DEBUG_EXPORT_REQUESTED");
         final Context appContext = context.getApplicationContext();
@@ -1735,23 +1741,84 @@ public final class FullPlayerReplacementExtension {
                 Log.e("SMusicFP", "DEBUG_EXPORT_FAILED", error);
             }
             final String logs = output.toString();
-            MAIN.post(() -> {
-                ClipboardManager clipboard = (ClipboardManager)
-                    appContext.getSystemService(Context.CLIPBOARD_SERVICE);
-                if (clipboard != null) {
-                    clipboard.setPrimaryClip(ClipData.newPlainText(
-                        "Samsung Music Full Player diagnostics", logs));
-                    Toast.makeText(appContext,
-                        "Debug logs copied. Paste them into ChatGPT.",
-                        Toast.LENGTH_LONG).show();
-                    Log.i("SMusicFP", "DEBUG_EXPORT_COPIED chars=" + logs.length());
-                } else {
-                    Toast.makeText(appContext, "Clipboard unavailable",
-                        Toast.LENGTH_LONG).show();
-                }
-            });
+            MAIN.post(() -> writeAndShareDebugLog(appContext, logs));
         }, "SMusicFP-DebugExport");
         exporter.start();
+    }
+
+    /**
+     * Writes the log as a .txt file in Downloads and opens the Android share sheet
+     * with a content URI. Falls back to the app external files folder if the
+     * MediaStore insert is unavailable.
+     */
+    private static void writeAndShareDebugLog(Context appContext, String logs) {
+        String stamp = new java.text.SimpleDateFormat(
+            "yyyyMMdd-HHmmss", java.util.Locale.US
+        ).format(new java.util.Date());
+        String fileName = "SamsungMusicFullPlayerLogs-" + stamp + ".txt";
+        byte[] bytes = logs.getBytes(StandardCharsets.UTF_8);
+        Uri shareUri = null;
+        String savedLocation = null;
+        try {
+            ContentValues values = new ContentValues();
+            values.put(MediaStore.Downloads.DISPLAY_NAME, fileName);
+            values.put(MediaStore.Downloads.MIME_TYPE, "text/plain");
+            values.put(MediaStore.Downloads.RELATIVE_PATH,
+                Environment.DIRECTORY_DOWNLOADS + "/Samsung Music Logs");
+            values.put(MediaStore.Downloads.IS_PENDING, 1);
+            Uri uri = appContext.getContentResolver().insert(
+                MediaStore.Downloads.EXTERNAL_CONTENT_URI, values
+            );
+            if (uri != null) {
+                try (OutputStream stream = appContext.getContentResolver()
+                    .openOutputStream(uri)) {
+                    if (stream == null) throw new IOException("No output stream");
+                    stream.write(bytes);
+                }
+                ContentValues done = new ContentValues();
+                done.put(MediaStore.Downloads.IS_PENDING, 0);
+                appContext.getContentResolver().update(uri, done, null, null);
+                shareUri = uri;
+                savedLocation = "Downloads/Samsung Music Logs/" + fileName;
+            }
+        } catch (Throwable error) {
+            Log.w("SMusicFP", "DEBUG_EXPORT_MEDIASTORE_FAILED", error);
+        }
+        if (shareUri == null) {
+            try {
+                File directory = appContext.getExternalFilesDir(null);
+                if (directory == null) directory = appContext.getFilesDir();
+                File file = new File(directory, fileName);
+                try (FileOutputStream stream = new FileOutputStream(file)) {
+                    stream.write(bytes);
+                }
+                savedLocation = file.getAbsolutePath();
+            } catch (Throwable error) {
+                Log.e("SMusicFP", "DEBUG_EXPORT_SAVE_FAILED", error);
+            }
+        }
+        if (savedLocation == null) {
+            Toast.makeText(appContext, "Could not save debug log",
+                Toast.LENGTH_LONG).show();
+            return;
+        }
+        Toast.makeText(appContext, "Log saved: " + savedLocation,
+            Toast.LENGTH_LONG).show();
+        Log.i("SMusicFP", "DEBUG_EXPORT_SAVED chars=" + logs.length()
+            + " location=" + savedLocation);
+        if (shareUri == null) return;
+        try {
+            Intent send = new Intent(Intent.ACTION_SEND);
+            send.setType("text/plain");
+            send.putExtra(Intent.EXTRA_STREAM, shareUri);
+            send.putExtra(Intent.EXTRA_SUBJECT, fileName);
+            send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            Intent chooser = Intent.createChooser(send, "Share debug log");
+            chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            appContext.startActivity(chooser);
+        } catch (Throwable error) {
+            Log.w("SMusicFP", "DEBUG_EXPORT_SHARE_FAILED", error);
+        }
     }
 
     private static String readProcessLogcat() throws IOException, InterruptedException {

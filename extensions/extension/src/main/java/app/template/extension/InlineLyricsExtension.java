@@ -2965,7 +2965,7 @@ public final class InlineLyricsExtension {
         ));
 
         TextView subtitle = new TextView(context);
-        subtitle.setText("Copy the app log to share a problem, or clear old log entries.");
+        subtitle.setText("Save the app log as a .txt file to share a problem, or clear old log entries.");
         subtitle.setTextSize(12);
         subtitle.setAlpha(0.72f);
         LinearLayout.LayoutParams subtitleParams = new LinearLayout.LayoutParams(
@@ -2976,12 +2976,12 @@ public final class InlineLyricsExtension {
         content.addView(subtitle, subtitleParams);
 
         android.widget.Button copyLogButton = new android.widget.Button(context);
-        copyLogButton.setText("Copy log");
+        copyLogButton.setText("Save log (.txt)");
         copyLogButton.setAllCaps(false);
         copyLogButton.setTextSize(14);
-        copyLogButton.setContentDescription("Copy debug log to clipboard");
+        copyLogButton.setContentDescription("Save debug log as a text file");
         copyLogButton.setOnClickListener(view ->
-            FullPlayerReplacementExtension.copyDebugLogs(context));
+            FullPlayerReplacementExtension.saveDebugLogs(context));
         content.addView(copyLogButton, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         ));
