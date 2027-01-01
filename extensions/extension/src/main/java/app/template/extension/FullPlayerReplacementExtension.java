@@ -486,7 +486,14 @@ public final class FullPlayerReplacementExtension {
                 + " durationMs=" + state.durationMs
                 + " source=" + (metadata.getLong(MediaMetadata.METADATA_KEY_DURATION) > 0L
                     ? "MediaMetadata.DURATION" : "SamsungPlayerSource"));
-            String artworkUri = resolveSamsungArtworkUri(cpAttrs, audioId, albumId);
+            Context artworkContext = state.surface == null
+                ? (state.root.get() == null ? null : state.root.get().getContext())
+                : state.surface.getContext();
+            ClassLoader artworkLoader = artworkContext == null
+                ? null : artworkContext.getClassLoader();
+            String artworkUri = resolveSamsungArtworkUri(
+                cpAttrs, audioId, albumId, artworkLoader
+            );
             if (TextUtils.isEmpty(artworkUri)) {
                 artworkUri = firstNonEmpty(
                     metadata.getString(MediaMetadata.METADATA_KEY_ALBUM_ART_URI),
@@ -905,11 +912,23 @@ public final class FullPlayerReplacementExtension {
         return null;
     }
 
-    private static String resolveSamsungArtworkUri(int cpAttrs, long audioId, long albumId) {
+    private static String resolveSamsungArtworkUri(
+        int cpAttrs, long audioId, long albumId, ClassLoader appLoader
+    ) {
         try {
-            Class<?> loader = Class.forName(
-                "com.samsung.android.app.musiclibrary.ui.imageloader.a"
-            );
+            // The extension bundle loader cannot see Samsung app classes.
+            // Resolve this class through the activity's app class loader.
+            Class<?> loader;
+            try {
+                loader = Class.forName(
+                    "com.samsung.android.app.musiclibrary.ui.imageloader.a",
+                    true, appLoader
+                );
+            } catch (Throwable appLoaderFailed) {
+                loader = Class.forName(
+                    "com.samsung.android.app.musiclibrary.ui.imageloader.a"
+                );
+            }
             for (Method method : loader.getDeclaredMethods()) {
                 Class<?>[] parameters = method.getParameterTypes();
                 if (!method.getName().equals("d") || parameters.length != 3
@@ -3222,33 +3241,92 @@ public final class FullPlayerReplacementExtension {
      */
     private static void updateQueueLayerVisibility(PlayerState state) {
         if (state == null || !state.active || state.surface == null) return;
-        boolean activeQueue = containsQueueOrPlaylistLayer(
-            state.sceneHost.get(), state.surface
+        View queueHeader = findNativeQueueHeader(
+            state.sceneHost.get(), state.surface, state.sceneHost.get()
         );
+        boolean activeQueue = queueHeader != null;
         if (state.queueLayerActive != activeQueue) {
             Log.i("SMusicFP", "NATIVE_QUEUE_LAYER active=" + activeQueue
-                + " action=" + (activeQueue ? "hide-custom-player" : "restore-custom-player"));
+                + " action=" + (activeQueue ? "hide-custom-player" : "restore-custom-player")
+                + (queueHeader == null ? "" : " header=" + describeView(queueHeader)
+                    + " text=" + describeText(queueHeader)
+                    + " headerParent=" + describeView(queueHeader.getParent() instanceof View
+                        ? (View) queueHeader.getParent() : null)
+                    + " branch=" + describeView(queueTopBranch(queueHeader,
+                        state.sceneHost.get()))));
         }
         state.queueLayerActive = activeQueue;
         updateExpandedVisibility(state);
     }
 
-    private static boolean containsQueueOrPlaylistLayer(View view, View customSurface) {
+    /**
+     * Finds Samsung's native queue / playlist sheet header.
+     *
+     * The header must be a real laid-out TextView in a visible branch that covers
+     * a large part of the player scene. Transient labels such as the Mini Player's
+     * "Now playing" label during the open transition must never hide the custom
+     * player, because hiding the only visible layer leaves the Full Player blank.
+     */
+    private static View findNativeQueueHeader(
+        View view, View customSurface, View sceneHost
+    ) {
         if (view == null || view == customSurface || view.getVisibility() != View.VISIBLE
-            || view.getAlpha() < 0.02f) return false;
-        if (view instanceof TextView) {
-            CharSequence text = ((TextView) view).getText();
-            if (isQueueHeader(text)) return true;
+            || view.getAlpha() < 0.02f) return null;
+        if (view instanceof TextView && view.isShown()
+            && view.getWidth() > 0 && view.getHeight() > 0) {
+            TextView text = (TextView) view;
+            if (isQueueHeader(text.getText()) || isQueueHeader(text.getContentDescription())) {
+                if (coversLargePartOfScene(view, sceneHost)) return view;
+            }
         }
-        CharSequence description = view.getContentDescription();
-        if (isQueueHeader(description)) return true;
         if (view instanceof ViewGroup) {
             ViewGroup group = (ViewGroup) view;
             for (int i = 0; i < group.getChildCount(); i++) {
-                if (containsQueueOrPlaylistLayer(group.getChildAt(i), customSurface)) return true;
+                View found = findNativeQueueHeader(
+                    group.getChildAt(i), customSurface, sceneHost
+                );
+                if (found != null) return found;
             }
         }
-        return false;
+        return null;
+    }
+
+    /** Direct child of the scene host that owns the matched header. */
+    private static View queueTopBranch(View view, View sceneHost) {
+        if (view == null || sceneHost == null) return null;
+        View current = view;
+        while (current.getParent() instanceof View) {
+            View parent = (View) current.getParent();
+            if (parent == sceneHost) return current;
+            current = parent;
+        }
+        return current;
+    }
+
+    /**
+     * A real native queue or playlist sheet fills most of the scene. A small
+     * Mini Player branch or a temporary transition label does not.
+     */
+    private static boolean coversLargePartOfScene(View view, View sceneHost) {
+        if (view == null || sceneHost == null) return false;
+        View branch = queueTopBranch(view, sceneHost);
+        if (branch == null) branch = view;
+        String branchName = branch.getClass().getName().toLowerCase(java.util.Locale.ROOT);
+        if (branchName.contains("miniplayer")) return false;
+        Rect branchRect = new Rect();
+        if (!branch.getGlobalVisibleRect(branchRect)) return false;
+        long branchArea = (long) branchRect.width() * (long) branchRect.height();
+        long sceneArea = (long) sceneHost.getWidth() * (long) sceneHost.getHeight();
+        if (sceneArea <= 0L) return false;
+        return branchArea * 5L >= sceneArea; // at least 20% of the scene
+    }
+
+    private static String describeText(View view) {
+        CharSequence value = view instanceof TextView
+            ? ((TextView) view).getText() : view.getContentDescription();
+        if (value == null) return "<null>";
+        String text = value.toString().trim().replaceAll("\\s+", " ");
+        return text.length() > 40 ? text.substring(0, 40) + "..." : "\"" + text + "\"";
     }
 
     private static boolean isQueueHeader(CharSequence value) {
