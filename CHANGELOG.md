@@ -1,3 +1,9 @@
+## [1.2.4](https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/compare/v1.2.3...v1.2.4) (2027-01-01)
+
+### 🐛 Bug Fixes
+
+* add settings log controls, repair track length filter and remove Full Player flash ([e1652dd](https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/commit/e1652dd63b1544c8ab2aa73e139013407a2479a6))
+
 ## [1.2.3](https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/compare/v1.2.2...v1.2.3) (2027-01-01)
 
 ### 🐛 Bug Fixes
