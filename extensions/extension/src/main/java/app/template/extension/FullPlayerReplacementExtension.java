@@ -111,6 +111,10 @@ public final class FullPlayerReplacementExtension {
         "^\\s*(?:\\d{1,2}:)?\\d{1,2}:\\d{2}\\s*$"
     );
     private static final Map<ViewGroup, PlayerState> STATES = new WeakHashMap<>();
+    private static final WeakHashMap<ViewGroup, ArrayList<HiddenViewRecord>> EARLY_HIDDEN =
+        new WeakHashMap<>();
+    private static final WeakHashMap<Object, ViewGroup> EARLY_ROOT_BY_CONTROLLER =
+        new WeakHashMap<>();
     private static PlayerState activeState;
     private static long attachGeneration;
 
@@ -395,7 +399,12 @@ public final class FullPlayerReplacementExtension {
             Log.i("SMusicFP", "Full Player redesign disabled in Happy Man settings; keeping Samsung player");
             return;
         }
+        restoreEarlyForController(controller);
         final long generation = ++attachGeneration;
+        ViewGroup immediateRoot = findControllerRoot(controller, sceneHost);
+        if (immediateRoot != null && immediateRoot.isAttachedToWindow()) {
+            suppressNativeFlash(controller, immediateRoot);
+        }
         Runnable resolve = () -> resolveRoot(controller, sceneHost, generation, 0);
         boolean posted = sceneHost.post(resolve);
         Log.i("SMusicFP", "HOOK_POST queued=" + posted
@@ -1080,6 +1089,9 @@ public final class FullPlayerReplacementExtension {
                 "player host is not attached yet: " + describeView(activeScene));
             return;
         }
+        if (root.isAttachedToWindow()) {
+            suppressNativeFlash(controller, root);
+        }
 
         int screenHeight = root.getResources().getDisplayMetrics().heightPixels;
         int sceneHeight = activeScene.getHeight() > 0 ? activeScene.getHeight() : screenHeight;
@@ -1119,9 +1131,9 @@ public final class FullPlayerReplacementExtension {
         if (previous == null || playPause == null || next == null
             || actionAnchor == null || !actionAnchor.isLaidOut()
             || actionAnchor.getHeight() <= 0 || actionAnchor.getTop() <= 0
-            || previous.getVisibility() != View.VISIBLE
-            || playPause.getVisibility() != View.VISIBLE
-            || next.getVisibility() != View.VISIBLE) {
+            || !isVisibleOrEarlyHidden(root, previous)
+            || !isVisibleOrEarlyHidden(root, playPause)
+            || !isVisibleOrEarlyHidden(root, next)) {
             Log.i("SMusicFP", "NATIVE_CONTROLS_NOT_READY attempt=" + attempt
                 + " previous=" + describeView(previous)
                 + " playPause=" + describeView(playPause)
@@ -1181,20 +1193,109 @@ public final class FullPlayerReplacementExtension {
         Object controller, ViewGroup sceneHost, long generation,
         int attempt, String reason
     ) {
-        if (attempt >= 28) {
+        if (attempt >= 56) {
             Log.e("SMusicFP", "RESOLVE_GAVE_UP attempts=" + attempt + " reason=" + reason
                 + " sceneHost=" + describeView(sceneHost));
+            restoreEarlyForController(controller);
             ViewGroup candidate = findControllerRoot(controller, sceneHost);
             if (candidate != null) logNativeViewInventory(candidate);
             return;
         }
-        if (attempt == 0 || attempt == 4 || attempt == 9 || attempt == 19 || attempt >= 27) {
+        if (attempt == 0 || attempt == 4 || attempt == 9 || attempt == 19
+            || attempt == 29 || attempt == 39 || attempt >= 55) {
             Log.i("SMusicFP", "RESOLVE_RETRY attempt=" + attempt + " reason=" + reason);
         }
+        long delayMs = attempt < 15 ? 16L : 96L;
         MAIN.postDelayed(
             () -> resolveRoot(controller, sceneHost, generation, attempt + 1),
-            120L
+            delayMs
         );
+    }
+
+    /**
+     * Hides the native Full Player content as soon as its root is available so
+     * Samsung's original surface never shows during the open transition.
+     */
+    private static void suppressNativeFlash(Object controller, ViewGroup root) {
+        if (controller == null || root == null || !root.isAttachedToWindow()) return;
+        if (STATES.containsKey(root)) return;
+        ArrayList<HiddenViewRecord> records = EARLY_HIDDEN.get(root);
+        if (records == null) {
+            records = new ArrayList<>();
+            EARLY_HIDDEN.put(root, records);
+            EARLY_ROOT_BY_CONTROLLER.put(controller, root);
+        }
+        int before = records.size();
+        int[] ids = new int[] {
+            ALBUM_PAGER_ID, ALBUM_TRANSITION_ID, TITLE_ID, ARTIST_ID, SEEK_BAR_ID,
+            QUEUE_ID, FAVORITE_ID, ADD_PLAYLIST_ID, SHUFFLE_ID, PREVIOUS_ID,
+            PLAY_PAUSE_ID, NEXT_ID, REPEAT_ID, NAVIGATION_BAR_BG_ID
+        };
+        for (int id : ids) {
+            hideEarlyView(root.findViewById(id), records);
+        }
+        SeekBar seek = root.findViewById(SEEK_BAR_ID);
+        if (seek != null) {
+            ArrayList<WeakReference<TextView>> labels = new ArrayList<>();
+            findNativeTimeLabels(root, seek, labels);
+            for (WeakReference<TextView> labelRef : labels) {
+                hideEarlyView(labelRef.get(), records);
+            }
+        }
+        if (records.size() != before) {
+            Log.i("SMusicFP", "EARLY_NATIVE_MASK views=" + records.size()
+                + " root=" + describeView(root));
+        }
+    }
+
+    private static boolean isVisibleOrEarlyHidden(ViewGroup root, View view) {
+        if (view == null) return false;
+        if (view.getVisibility() == View.VISIBLE) return true;
+        ArrayList<HiddenViewRecord> records = EARLY_HIDDEN.get(root);
+        if (records == null) return false;
+        for (HiddenViewRecord record : records) {
+            if (record.view == view) return true;
+        }
+        return false;
+    }
+
+    private static void hideEarlyView(View view, ArrayList<HiddenViewRecord> records) {
+        if (view == null) return;
+        for (HiddenViewRecord record : records) {
+            if (record.view == view) return;
+        }
+        records.add(new HiddenViewRecord(view));
+        if (view.getImportantForAccessibility() != View.IMPORTANT_FOR_ACCESSIBILITY_NO) {
+            view.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        }
+        if (view.getAlpha() != 0.0f) view.setAlpha(0.0f);
+        if (view.getVisibility() != View.INVISIBLE) view.setVisibility(View.INVISIBLE);
+    }
+
+    private static void restoreEarlyHidden(ViewGroup root) {
+        if (root == null) return;
+        ArrayList<HiddenViewRecord> records = EARLY_HIDDEN.remove(root);
+        if (records == null) return;
+        for (HiddenViewRecord record : records) {
+            View view = record.view;
+            if (view == null) continue;
+            view.setImportantForAccessibility(record.accessibility);
+            view.setAlpha(record.alpha);
+            view.setVisibility(record.visibility);
+        }
+    }
+
+    private static void restoreEarlyForController(Object controller) {
+        if (controller == null) return;
+        ViewGroup root = EARLY_ROOT_BY_CONTROLLER.remove(controller);
+        if (root != null) restoreEarlyHidden(root);
+    }
+
+    private static void restoreAllEarlyHidden() {
+        for (ViewGroup root : new ArrayList<>(EARLY_HIDDEN.keySet())) {
+            restoreEarlyHidden(root);
+        }
+        EARLY_ROOT_BY_CONTROLLER.clear();
     }
 
     private static boolean hasRequiredViews(ViewGroup root, boolean logInventory) {
@@ -1469,6 +1570,13 @@ public final class FullPlayerReplacementExtension {
         state.playbackStateKnown = state.isPlaying != null;
         STATES.put(root, state);
         activeState = state;
+        ArrayList<HiddenViewRecord> earlyRecords = EARLY_HIDDEN.remove(root);
+        if (earlyRecords != null) {
+            state.hiddenViews.addAll(earlyRecords);
+            if (EARLY_ROOT_BY_CONTROLLER.get(controller) == root) {
+                EARLY_ROOT_BY_CONTROLLER.remove(controller);
+            }
+        }
         Object knownMetadata = LATEST_METADATA_BY_CONTROLLER.get(controller);
         if (knownMetadata != null) bindArtworkFromMetadata(state, knownMetadata);
 
@@ -1601,7 +1709,9 @@ public final class FullPlayerReplacementExtension {
             + " topInsetPx=" + state.topInsetPx);
     }
 
-    private static void copyDebugLogs(Context context) {
+    /** Copies the current process logcat so the log can be shared from Settings. */
+    public static void copyDebugLogs(Context context) {
+        if (context == null) return;
         Log.i("SMusicFP", "DEBUG_EXPORT_REQUESTED");
         final Context appContext = context.getApplicationContext();
         Thread exporter = new Thread(() -> {
@@ -1610,21 +1720,13 @@ public final class FullPlayerReplacementExtension {
                 .append("Android SDK: ").append(Build.VERSION.SDK_INT).append('\n')
                 .append("Samsung Music compatibility: ")
                 .append(SamsungMusicCompat.isLegacy() ? "legacy" : "16.2.47.3/new").append('\n')
-                .append("Logcat tags: SMusicFP, FullPlayerReplacement, FullPlayerLayout, InlineLyrics\n\n");
+                .append("Logcat: this app process, last 4000 lines\n\n");
             try {
-                Process process = Runtime.getRuntime().exec(new String[] {
-                    "logcat", "-d", "-v", "threadtime", "-t", "2500",
-                    "SMusicFP:V", "FullPlayerReplacement:V",
-                    "FullPlayerLayout:V", "InlineLyrics:V", "*:S"
-                });
-                try (BufferedReader reader = new BufferedReader(
-                    new InputStreamReader(process.getInputStream()))) {
-                    String line;
-                    while ((line = reader.readLine()) != null) {
-                        output.append(line).append('\n');
-                    }
+                String logs = readProcessLogcat();
+                if (TextUtils.isEmpty(logs)) {
+                    logs = readTaggedLogcat();
                 }
-                process.waitFor();
+                output.append(logs);
             } catch (IOException | InterruptedException error) {
                 if (error instanceof InterruptedException) Thread.currentThread().interrupt();
                 output.append("\nLOGCAT_EXPORT_ERROR: ")
@@ -1640,7 +1742,7 @@ public final class FullPlayerReplacementExtension {
                     clipboard.setPrimaryClip(ClipData.newPlainText(
                         "Samsung Music Full Player diagnostics", logs));
                     Toast.makeText(appContext,
-                        "Full Player logs copied. Paste them into ChatGPT.",
+                        "Debug logs copied. Paste them into ChatGPT.",
                         Toast.LENGTH_LONG).show();
                     Log.i("SMusicFP", "DEBUG_EXPORT_COPIED chars=" + logs.length());
                 } else {
@@ -1650,6 +1752,75 @@ public final class FullPlayerReplacementExtension {
             });
         }, "SMusicFP-DebugExport");
         exporter.start();
+    }
+
+    private static String readProcessLogcat() throws IOException, InterruptedException {
+        Process process = Runtime.getRuntime().exec(new String[] {
+            "logcat", "-d", "-v", "threadtime", "-t", "4000",
+            "--pid=" + android.os.Process.myPid()
+        });
+        String output = readProcessOutput(process);
+        int exit = process.waitFor();
+        return exit == 0 ? output : "";
+    }
+
+    private static String readTaggedLogcat() throws IOException, InterruptedException {
+        Process process = Runtime.getRuntime().exec(new String[] {
+            "logcat", "-d", "-v", "threadtime", "-t", "4000",
+            "SMusicFP:V", "FullPlayerReplacement:V", "FullPlayerLayout:V",
+            "InlineLyrics:V", "LibraryTheme:V", "NowPlaying:V", "*:S"
+        });
+        String output = readProcessOutput(process);
+        process.waitFor();
+        return output;
+    }
+
+    private static String readProcessOutput(Process process) throws IOException {
+        StringBuilder output = new StringBuilder();
+        try (BufferedReader reader = new BufferedReader(
+            new InputStreamReader(process.getInputStream()))) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                output.append(line).append('\n');
+            }
+        }
+        return output.toString();
+    }
+
+    /** Clears the device log buffer from the Settings screen. */
+    public static void clearDebugLogs(Context context) {
+        if (context == null) return;
+        Log.i("SMusicFP", "DEBUG_CLEAR_REQUESTED");
+        final Context appContext = context.getApplicationContext();
+        Thread clearer = new Thread(() -> {
+            boolean cleared = false;
+            String detail = "";
+            try {
+                Process process = Runtime.getRuntime().exec(new String[] {"logcat", "-c"});
+                StringBuilder errorText = new StringBuilder();
+                try (BufferedReader reader = new BufferedReader(
+                    new InputStreamReader(process.getErrorStream()))) {
+                    String line;
+                    while ((line = reader.readLine()) != null) {
+                        errorText.append(line.trim()).append(' ');
+                    }
+                }
+                int exit = process.waitFor();
+                cleared = exit == 0;
+                detail = errorText.toString().trim();
+            } catch (Throwable error) {
+                if (error instanceof InterruptedException) Thread.currentThread().interrupt();
+                detail = error.getClass().getSimpleName();
+                Log.e("SMusicFP", "DEBUG_CLEAR_FAILED", error);
+            }
+            final boolean ok = cleared;
+            final String message = detail;
+            MAIN.post(() -> Toast.makeText(appContext,
+                ok ? "Log cleared"
+                    : "Could not clear log" + (message.isEmpty() ? "" : ": " + message),
+                Toast.LENGTH_LONG).show());
+        }, "SMusicFP-DebugClear");
+        clearer.start();
     }
 
     private static String describeLayoutParams(View view) {
@@ -3900,6 +4071,7 @@ public final class FullPlayerReplacementExtension {
         attachGeneration++;
         runOnMain(() -> {
             if (activeState != null) clearState(activeState);
+            restoreAllEarlyHidden();
         });
     }
 
@@ -3933,6 +4105,7 @@ public final class FullPlayerReplacementExtension {
                 }
             }
             for (PlayerState state : matches) clearState(state);
+            restoreEarlyForController(controller);
         });
     }
 
@@ -3944,6 +4117,7 @@ public final class FullPlayerReplacementExtension {
                 if (state != null && state.controller.get() == controller) matches.add(state);
             }
             for (PlayerState state : matches) clearState(state);
+            restoreEarlyForController(controller);
         });
     }
 

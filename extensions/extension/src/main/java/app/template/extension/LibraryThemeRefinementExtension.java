@@ -284,6 +284,8 @@ public final class LibraryThemeRefinementExtension {
         final WeakHashMap<View, Drawable> appliedDividerBackgrounds = new WeakHashMap<>();
         final ViewTreeObserver observer;
         final ViewTreeObserver.OnGlobalLayoutListener layoutListener;
+        final ViewTreeObserver.OnScrollChangedListener scrollListener;
+        final WeakHashMap<View, Integer> filterOriginalVisibility = new WeakHashMap<>();
         final Drawable originalBackground;
         final boolean backgroundCaptured;
         Drawable appliedBackground;
@@ -295,6 +297,9 @@ public final class LibraryThemeRefinementExtension {
             backgroundCaptured = true;
             observer = list.getViewTreeObserver();
             layoutListener = () -> scanListChildren(this);
+            scrollListener = () -> {
+                if (owner.minTrackLengthSeconds > 0) scanTrackLengthFilters(this);
+            };
             if (owner.solidBackgroundEnabled) {
                 appliedBackground = createOpaqueMatteSurface(
                     list, originalBackground, resolveListSurfaceColor(owner)
@@ -307,7 +312,10 @@ public final class LibraryThemeRefinementExtension {
                 + " color=#" + Integer.toHexString(resolveListSurfaceColor(owner))
                 + " originalBackground="
                 + (originalBackground == null ? "null" : originalBackground.getClass().getName()));
-            if (observer.isAlive()) observer.addOnGlobalLayoutListener(layoutListener);
+            if (observer.isAlive()) {
+                observer.addOnGlobalLayoutListener(layoutListener);
+                observer.addOnScrollChangedListener(scrollListener);
+            }
         }
     }
 
@@ -1666,7 +1674,12 @@ public final class LibraryThemeRefinementExtension {
         if (state == null) return;
         if (state.observer != null && state.observer.isAlive()) {
             state.observer.removeOnGlobalLayoutListener(state.layoutListener);
+            state.observer.removeOnScrollChangedListener(state.scrollListener);
         }
+        for (View item : new ArrayList<>(state.filterOriginalVisibility.keySet())) {
+            restoreTrackFilterVisibility(state, item);
+        }
+        state.filterOriginalVisibility.clear();
 
         for (View item : new ArrayList<>(state.items.keySet())) {
             releaseItem(state, item);
@@ -1742,11 +1755,13 @@ public final class LibraryThemeRefinementExtension {
      * of 0 restores all tracks.
      */
     public static void setMinTrackLengthSeconds(int value) {
+        final int safeValue = Math.max(0, value);
+        Log.i(TAG, "Minimum track length filter seconds=" + safeValue);
         MAIN.post(() -> {
             for (ViewGroup root : new ArrayList<>(STATES.keySet())) {
                 LibraryState state = STATES.get(root);
                 if (state == null || !state.active) continue;
-                state.minTrackLengthSeconds = Math.max(0, value);
+                state.minTrackLengthSeconds = safeValue;
                 for (RecyclerState recycler : new ArrayList<>(state.lists.values())) {
                     if (recycler != null) scanListChildren(recycler);
                 }
@@ -1754,36 +1769,70 @@ public final class LibraryThemeRefinementExtension {
         });
     }
 
+    private static void scanTrackLengthFilters(RecyclerState state) {
+        if (state == null) return;
+        ViewGroup list = state.list.get();
+        if (list == null) return;
+        for (int i = 0; i < list.getChildCount(); i++) {
+            View child = list.getChildAt(i);
+            if (child != null && child.getId() == ITEM_VIEW_ID) {
+                applyTrackLengthFilter(state, child);
+            }
+        }
+    }
+
     private static void applyTrackLengthFilter(RecyclerState state, View item) {
         if (state == null || item == null) return;
         int thresholdSeconds = state.owner == null ? 0
             : state.owner.minTrackLengthSeconds;
         if (thresholdSeconds <= 0) {
-            item.setVisibility(View.VISIBLE);
+            restoreTrackFilterVisibility(state, item);
             return;
         }
         int durationMs = findTrackDurationMs(item);
         if (durationMs < 0) {
-            item.setVisibility(View.VISIBLE);
+            restoreTrackFilterVisibility(state, item);
             return;
         }
-        item.setVisibility(durationMs < thresholdSeconds * 1000L
-            ? View.GONE : View.VISIBLE);
+        if (durationMs < thresholdSeconds * 1000L) {
+            if (!state.filterOriginalVisibility.containsKey(item)) {
+                state.filterOriginalVisibility.put(item, item.getVisibility());
+            }
+            if (item.getVisibility() != View.GONE) item.setVisibility(View.GONE);
+        } else {
+            restoreTrackFilterVisibility(state, item);
+        }
     }
 
-    private static int findTrackDurationMs(View view) {
+    private static void restoreTrackFilterVisibility(RecyclerState state, View item) {
+        if (state == null || item == null) return;
+        Integer original = state.filterOriginalVisibility.remove(item);
+        if (original == null) return;
+        if (item.getVisibility() == View.GONE) item.setVisibility(original);
+    }
+
+    private static int parseDurationView(View view) {
         if (view == null) return -1;
         if (view instanceof TextView) {
             int parsed = parseDurationMs(((TextView) view).getText());
             if (parsed >= 0) return parsed;
         }
-        if (view.getId() == DURATION_TIME_ID && view instanceof TextView) {
-            int parsed = parseDurationMs(((TextView) view).getText());
+        return parseDurationMs(view.getContentDescription());
+    }
+
+    private static int findTrackDurationMs(View view) {
+        if (view == null) return -1;
+        if (view.getId() == DURATION_TIME_ID) {
+            int parsed = parseDurationView(view);
             if (parsed >= 0) return parsed;
         }
         View durationView = view.findViewById(DURATION_TIME_ID);
-        if (durationView instanceof TextView) {
-            int parsed = parseDurationMs(((TextView) durationView).getText());
+        if (durationView != null) {
+            int parsed = parseDurationView(durationView);
+            if (parsed >= 0) return parsed;
+        }
+        if (view instanceof TextView) {
+            int parsed = parseDurationView(view);
             if (parsed >= 0) return parsed;
         }
         if (view instanceof ViewGroup) {

@@ -2825,6 +2825,46 @@ public final class InlineLyricsExtension {
         subtitleParams.topMargin = dp(context, 3);
         content.addView(subtitle, subtitleParams);
 
+        LinearLayout logRow = new LinearLayout(context);
+        logRow.setOrientation(LinearLayout.HORIZONTAL);
+        logRow.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams logRowParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        logRowParams.topMargin = dp(context, 8);
+        logRowParams.bottomMargin = dp(context, 4);
+
+        android.widget.Button copyLogButton = new android.widget.Button(context);
+        copyLogButton.setText("Copy log");
+        copyLogButton.setAllCaps(false);
+        copyLogButton.setTextSize(12);
+        copyLogButton.setMinimumHeight(0);
+        copyLogButton.setPadding(dp(context, 8), dp(context, 4), dp(context, 8), dp(context, 4));
+        copyLogButton.setContentDescription("Copy debug log to clipboard");
+        copyLogButton.setOnClickListener(view ->
+            FullPlayerReplacementExtension.copyDebugLogs(context));
+        LinearLayout.LayoutParams copyLogParams = new LinearLayout.LayoutParams(
+            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
+        );
+        copyLogParams.rightMargin = dp(context, 4);
+        logRow.addView(copyLogButton, copyLogParams);
+
+        android.widget.Button clearLogButton = new android.widget.Button(context);
+        clearLogButton.setText("Clear log");
+        clearLogButton.setAllCaps(false);
+        clearLogButton.setTextSize(12);
+        clearLogButton.setMinimumHeight(0);
+        clearLogButton.setPadding(dp(context, 8), dp(context, 4), dp(context, 8), dp(context, 4));
+        clearLogButton.setContentDescription("Clear device debug log");
+        clearLogButton.setOnClickListener(view ->
+            FullPlayerReplacementExtension.clearDebugLogs(context));
+        LinearLayout.LayoutParams clearLogParams = new LinearLayout.LayoutParams(
+            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
+        );
+        clearLogParams.leftMargin = dp(context, 4);
+        logRow.addView(clearLogButton, clearLogParams);
+        content.addView(logRow, logRowParams);
+
         GlassPreviewView preview = new GlassPreviewView(context);
         preview.setContentDescription("Live Mini Player appearance preview");
         preview.setSettings(savedBlur, savedOpacity, savedCornerRadius, savedGlassEnabled);
