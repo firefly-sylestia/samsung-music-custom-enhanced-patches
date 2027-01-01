@@ -1,8 +1,8 @@
 {
-  "created_at": "2027-01-01T06:26:56",
-  "description": "## [1.2.1](https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/compare/v1.2.0...v1.2.1) (2027-01-01)\n\n### 🐛 Bug Fixes\n\n* stop Full Player blank screen and resolve Samsung artwork class loader ([3e45daa](https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/commit/3e45daa915724548a1dee07f69c2f9bc96caf194))",
-  "download_url": "https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/releases/download/v1.2.1/patches-1.2.1.mpp",
+  "created_at": "2027-01-01T09:35:06",
+  "description": "## [1.2.3](https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/compare/v1.2.2...v1.2.3) (2027-01-01)\n\n### 🐛 Bug Fixes\n\n* restore lyrics sync, position and artwork; hide native lyrics overlap ([5e5c46b](https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/commit/5e5c46b3d56dd850387e7d7734e611f89ccb6e7d))",
+  "download_url": "https://github.com/firefly-sylestia/samsung-music-custom-enhanced-patches/releases/download/v1.2.3/patches-1.2.3.mpp",
   "signature_download_url": "",
-  "version": "1.2.1",
+  "version": "1.2.3",
   "public_key": "bP/vigb5xE0HwJpg7egVIRlIJpzZzJAd5LnaphatcQA="
 }
